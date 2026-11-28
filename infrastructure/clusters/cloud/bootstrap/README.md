@@ -150,7 +150,9 @@ After apply, you'll get:
 - `kubernetes_api_endpoint` - API endpoint URL (`https://<api_subdomain>.<domain>:6443`)
 - `talos_config_inputs` - Values needed for Talos machine configs
 - `talosconfig` - Talos client configuration (save to ~/.talos/config)
-- `kubeconfig` - Kubernetes kubeconfig (save to `<cloud-kubeconfig>`)
+
+This root has no `kubeconfig` output. Get the admin kubeconfig from a control plane node with
+`talosctl kubeconfig` ([Next Steps](#1-get-kubeconfig)).
 
 ## Lockdown Mode
 
@@ -208,7 +210,7 @@ configuration of the control plane nodes.
 | Input | Effect |
 |-------|--------|
 | `kube_apiserver_oidc` | `null`: no OIDC login. An object with `issuer_url` and `client_id`: kube-apiserver also accepts ID tokens that this issuer signs for this client ID. |
-| `admin_kubeconfig_cert_lifetime` | The lifetime of the client certificate in every admin kubeconfig that a control plane node's Talos API issues: `talosctl kubeconfig` and the `talos_cluster_kubeconfig` resource of this root. It sets the Talos key `cluster.adminKubeconfig.certLifetime`, which defaults to one year. |
+| `admin_kubeconfig_cert_lifetime` | The lifetime of the client certificate in every admin kubeconfig that a control plane node's Talos API issues through `talosctl kubeconfig`. It sets the Talos key `cluster.adminKubeconfig.certLifetime`, which defaults to one year. |
 
 **OIDC login.** kube-apiserver reads the username from the `preferred_username` claim and
 the groups from the `groups` claim. Every name that it takes from a token gets the prefix
@@ -230,14 +232,21 @@ new kubeconfig from a control plane node:
 talosctl -n <controlplane-public-ip> kubeconfig --force <cloud-kubeconfig>
 ```
 
-The `talos_cluster_kubeconfig` resource keeps the kubeconfig that it fetched. It renews the
-kubeconfig only when the certificate in the state expires within the resource's
-`certificate_renewal_duration` (provider default `720h`). A changed lifetime therefore applies
-to certificates that a node issues after the change, not to the certificate already in the
-state. To replace that certificate at once, run
-`tofu apply -replace=talos_cluster_kubeconfig.this` after the control plane nodes carry the new
-lifetime. Once the state holds a certificate with a lifetime below `720h`, every plan updates
-`talos_cluster_kubeconfig.this`.
+This root keeps no admin kubeconfig in its state: it has no `talos_cluster_kubeconfig`
+resource and no `kubeconfig` output. A reader of the state can still mint an admin certificate
+from the machine secrets that the state holds, so protect the state as before.
+
+An installation that applied an earlier version of this root has
+`talos_cluster_kubeconfig.this` in its state, with a certificate of the lifetime that was in
+force when the resource fetched it. Remove it from the state before the first plan with this
+version:
+
+```bash
+tofu state rm talos_cluster_kubeconfig.this
+```
+
+The command changes nothing in the cluster. The certificate that the state held stays valid
+until it expires.
 
 Admin kubeconfigs issued before the change keep their old lifetime. Kubernetes cannot revoke
 them; only a rotation of the Kubernetes API CA (`talosctl rotate-ca --talos=false`)
@@ -351,14 +360,18 @@ After `tofu apply` completes, follow these steps to complete the cluster setup.
 
 ### 1. Get kubeconfig
 
+`<talosconfig>` is the file for the `talosconfig` output. The Talos API of a node admits only
+`admin_ips` in lockdown mode, so run this from one of them:
+
 ```bash
-tofu output -raw kubeconfig > <cloud-kubeconfig>
+tofu output -raw talosconfig > <talosconfig>
+talosctl --talosconfig <talosconfig> -n <controlplane-public-ip> kubeconfig --force <cloud-kubeconfig>
 export KUBECONFIG=<cloud-kubeconfig>
 kubectl get nodes  # Should show nodes in NotReady state
 ```
 
 The certificate in this kubeconfig expires after `admin_kubeconfig_cert_lifetime`. To get a
-new one, see [Kubernetes API Access](#kubernetes-api-access).
+new one, run the `talosctl` command again ([Kubernetes API Access](#kubernetes-api-access)).
 
 ### 2. Install Cilium CNI
 

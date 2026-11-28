@@ -208,7 +208,7 @@ variable "kube_apiserver_oidc" {
 }
 
 variable "admin_kubeconfig_cert_lifetime" {
-  description = "Lifetime of the client certificate in every admin kubeconfig that a control plane node's Talos API issues (talosctl kubeconfig, the talos_cluster_kubeconfig resource): Talos cluster.adminKubeconfig.certLifetime, a Go duration such as \"8h\" (README.md \"Kubernetes API Access\")"
+  description = "Lifetime of the client certificate in every admin kubeconfig that a control plane node's Talos API issues (talosctl kubeconfig): Talos cluster.adminKubeconfig.certLifetime, a Go duration such as \"8h\" (README.md \"Kubernetes API Access\")"
   type        = string
 
   # timeadd parses the value with Go's duration parser, as Talos does. The

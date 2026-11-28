@@ -164,7 +164,7 @@ data "talos_machine_configuration" "controlplane" {
           )
         }
         # Lifetime of the admin kubeconfig that this node's Talos API issues
-        # (talosctl kubeconfig, talos_cluster_kubeconfig below). Its certificate is
+        # (talosctl kubeconfig; this root keeps none in its state). Its certificate is
         # in system:masters and cannot be revoked, so the lifetime bounds a leaked
         # copy. Like every key here, it reaches only nodes created after the change
         # (README.md "Kubernetes API Access" patches existing nodes).
@@ -285,15 +285,4 @@ resource "talos_machine_bootstrap" "this" {
     hcloud_server_network.controlplane,
     hcloud_server_network.worker,
   ]
-}
-
-# -----------------------------------------------------------------------------
-# Get Kubeconfig
-# -----------------------------------------------------------------------------
-
-resource "talos_cluster_kubeconfig" "this" {
-  client_configuration = talos_machine_secrets.this.client_configuration
-  node                 = hcloud_server.controlplane[0].ipv4_address
-
-  depends_on = [talos_machine_bootstrap.this]
 }
