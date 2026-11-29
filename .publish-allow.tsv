@@ -173,6 +173,10 @@ exact version	127.0.0	docs/adr/0008-container-registry-strategy.md
 exact version	127.0.0	docs/runbooks/applications/debug.md
 exact version	127.0.0	docs/runbooks/disaster-recovery/openbao-raft-restore.md
 exact version	127.0.0	docs/runbooks/talos/upgrade-os.md
+# The cloud provider's metadata service: a fixed link-local address, the same on every server,
+# not an installation's address; the policy that denies it must name it. It also reads as a version
+IPv4 address	169.254.169.254	platform/resources/cloud/cluster-network-policies/deny-hetzner-metadata.yaml
+exact version	169.254.169	platform/resources/cloud/cluster-network-policies/deny-hetzner-metadata.yaml
 # The platform's own in-cluster service addresses (the API server and the platform's own
 # components), its layout like its paths (owner, 2026-09-24); allowed per file
 cluster-internal host	.cluster.local	docs/runbooks/applications/debug.md

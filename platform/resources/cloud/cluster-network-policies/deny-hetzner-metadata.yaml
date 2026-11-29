@@ -1,0 +1,50 @@
+# No Cilium-managed pod endpoint reaches the Hetzner Cloud metadata service, except kube-system
+# pods labelled app=hcloud-csi or app=hcloud-csi-controller (the hcloud CSI driver). The service
+# answers every caller on the server without authentication, and its userdata path returns the
+# node's machine configuration. Host-network pods (the cloud controller manager, the CNI, the
+# control plane) are not endpoints of these policies and keep the service.
+# The CSI driver reads the service at every start: the node plugin for its server ID and
+# location; the controller for its location (its lookup by KUBE_NODE_NAME falls back to the
+# service, because the API's server object no longer carries `datacenter`). Setting
+# HCLOUD_VOLUME_DEFAULT_LOCATION on the controller removes its need; the node plugin still needs
+# the service for its server ID.
+# enableDefaultDeny false: these deny-only policies put no endpoint into default-deny.
+# Requires Cilium 1.16 or later, the first version with `enableDefaultDeny`. On an older Cilium
+# an egress-deny-only rule puts every endpoint that it selects into egress default-deny, and these
+# policies would drop the egress of almost every pod.
+apiVersion: cilium.io/v2
+kind: CiliumClusterwideNetworkPolicy
+metadata:
+  name: deny-hetzner-metadata
+spec:
+  description: No pod endpoint outside kube-system reaches the Hetzner metadata service (host-network pods are outside this policy).
+  endpointSelector:
+    matchExpressions:
+      - key: k8s:io.kubernetes.pod.namespace
+        operator: NotIn
+        values: [kube-system]
+  enableDefaultDeny:
+    egress: false
+    ingress: false
+  egressDeny:
+    - toCIDR: [169.254.169.254/32]
+---
+apiVersion: cilium.io/v2
+kind: CiliumClusterwideNetworkPolicy
+metadata:
+  name: deny-hetzner-metadata-kube-system
+spec:
+  description: No kube-system pod endpoint reaches the Hetzner metadata service unless labelled app=hcloud-csi or app=hcloud-csi-controller (host-network pods are outside this policy).
+  endpointSelector:
+    matchExpressions:
+      - key: k8s:io.kubernetes.pod.namespace
+        operator: In
+        values: [kube-system]
+      - key: k8s:app
+        operator: NotIn
+        values: [hcloud-csi, hcloud-csi-controller]
+  enableDefaultDeny:
+    egress: false
+    ingress: false
+  egressDeny:
+    - toCIDR: [169.254.169.254/32]
