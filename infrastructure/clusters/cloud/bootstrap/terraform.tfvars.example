@@ -3,7 +3,8 @@
 # pass it with -var-file, and replace every placeholder.
 #
 # Every variable below is required (variables.tf has no installation defaults),
-# except gateway_ip, which stays unset on the first apply.
+# except gateway_ip, which stays unset on the first apply. kube_apiserver_oidc is
+# required too, and null is a valid value.
 # If this directory also holds an instance.auto.tfvars, OpenTofu loads it after
 # terraform.tfvars, so its values win over terraform.tfvars; a -var-file or -var
 # on the command line wins over both. Instance-only files may declare further
@@ -61,3 +62,13 @@ tenant_carveouts_bucket_name       = "<tenant-carveout-bucket>"
 lockdown_mode                     = false
 lockdown_closes_api_load_balancer = false
 admin_ips     = [] # e.g. ["<your-address>/32"]
+
+# Kubernetes API access (README.md "Kubernetes API Access")
+# OIDC login for kube-apiserver: null for none, or the issuer and the client ID.
+kube_apiserver_oidc = null
+# kube_apiserver_oidc = {
+#   issuer_url = "https://<issuer>"
+#   client_id  = "<client-id>"
+# }
+# Lifetime of the admin kubeconfig certificate that talosctl kubeconfig issues
+admin_kubeconfig_cert_lifetime = "<duration>" # a Go duration, e.g. "8h"

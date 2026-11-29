@@ -10,6 +10,7 @@ OpenTofu configuration to provision the base Hetzner Cloud infrastructure for th
 - [Setup](#setup)
 - [Outputs](#outputs)
 - [Lockdown Mode](#lockdown-mode)
+- [Kubernetes API Access](#kubernetes-api-access)
 - [Talos Installation Approach](#talos-installation-approach)
 - [Next Steps](#next-steps)
 - [Registry Mirrors](#registry-mirrors)
@@ -45,6 +46,8 @@ Server backups are enabled on every server, which adds to the server price.
 (names, location, server types and counts, versions, CIDRs, domain, bucket names, lockdown)
 is a required input. The one exception is `gateway_ip`, which defaults to `null`: its value
 exists only after the first apply (see [Setting gateway_ip](#setting-gateway_ip)).
+`kube_apiserver_oidc` has no default either, but it accepts `null`: an installation without
+OIDC login sets it to `null` (see [Kubernetes API Access](#kubernetes-api-access)).
 
 | Source | Holds | Committed |
 |--------|-------|-----------|
@@ -147,7 +150,9 @@ After apply, you'll get:
 - `kubernetes_api_endpoint` - API endpoint URL (`https://<api_subdomain>.<domain>:6443`)
 - `talos_config_inputs` - Values needed for Talos machine configs
 - `talosconfig` - Talos client configuration (save to ~/.talos/config)
-- `kubeconfig` - Kubernetes kubeconfig (save to `<cloud-kubeconfig>`)
+
+This root has no `kubeconfig` output. Get the admin kubeconfig from a control plane node with
+`talosctl kubeconfig` ([Next Steps](#1-get-kubeconfig)).
 
 ## Lockdown Mode
 
@@ -196,6 +201,112 @@ talosctl -n <node-addresses> patch machineconfig --patch @api-host.yaml
 Lockdown mode does not reach the load balancer of the Cilium Gateway. The Hetzner CCM
 manages that load balancer, not this root, and it forwards HTTP and HTTPS to the nodes over
 the private network.
+
+## Kubernetes API Access
+
+Two inputs set how people log in to the Kubernetes API. Both go into the machine
+configuration of the control plane nodes.
+
+| Input | Effect |
+|-------|--------|
+| `kube_apiserver_oidc` | `null`: no OIDC login. An object with `issuer_url` and `client_id`: kube-apiserver also accepts ID tokens that this issuer signs for this client ID. |
+| `admin_kubeconfig_cert_lifetime` | The lifetime of the client certificate in every admin kubeconfig that a control plane node's Talos API issues through `talosctl kubeconfig`. It sets the Talos key `cluster.adminKubeconfig.certLifetime`, which defaults to one year. |
+
+**OIDC login.** kube-apiserver reads the username from the `preferred_username` claim and
+the groups from the `groups` claim. Every name that it takes from a token gets the prefix
+`oidc:`, so a token never names a `system:` user or group, and an RBAC binding names
+`oidc:<username>` or `oidc:<group>`. Kubernetes still adds `system:authenticated` to every
+authenticated user, as for any other login. A token without `preferred_username` fails
+authentication. A token without `groups` authenticates with no groups from the token, so a
+group binding applies only when the identity provider puts `groups` into the ID token. This
+root creates no RBAC binding; the installation binds its own groups. A client gets its token through an OIDC credential
+plugin for kubectl. The `--oidc-*` flags and `--authentication-config` exclude each other;
+Talos sets no authentication configuration of its own.
+
+**Admin kubeconfig lifetime.** The admin certificate carries the group `system:masters`.
+RBAC does not restrict that group, and Kubernetes cannot revoke a client certificate, so the
+lifetime is the only bound on a leaked admin kubeconfig. After the certificate expires, get a
+new kubeconfig from a control plane node:
+
+```bash
+talosctl -n <controlplane-public-ip> kubeconfig --force <cloud-kubeconfig>
+```
+
+This root keeps no admin kubeconfig in its state: it has no `talos_cluster_kubeconfig`
+resource and no `kubeconfig` output. A reader of the state can still mint an admin certificate
+from the machine secrets that the state holds, so protect the state as before.
+
+An installation that applied an earlier version of this root has
+`talos_cluster_kubeconfig.this` in its state, with a certificate of the lifetime that was in
+force when the resource fetched it. Remove it from the state before the first plan with this
+version:
+
+```bash
+tofu state rm talos_cluster_kubeconfig.this
+```
+
+The command changes nothing in the cluster. The certificate that the state held stays valid
+until it expires.
+
+Admin kubeconfigs issued before the change keep their old lifetime. Kubernetes cannot revoke
+them; only a rotation of the Kubernetes API CA (`talosctl rotate-ca --talos=false`)
+invalidates them before they expire.
+
+**Existing nodes.** The servers ignore `user_data` changes, so both settings reach only
+control plane nodes that are created after the change. Patch each existing control plane
+node:
+
+```bash
+cat > api-access.yaml <<'EOF'
+cluster:
+  apiServer:
+    extraArgs:
+      oidc-issuer-url: <issuer-url>
+      oidc-client-id: <client-id>
+      oidc-username-claim: preferred_username
+      oidc-username-prefix: "oidc:"
+      oidc-groups-claim: groups
+      oidc-groups-prefix: "oidc:"
+  adminKubeconfig:
+    certLifetime: <duration>
+EOF
+talosctl -n <controlplane-address> patch machineconfig --mode=no-reboot --patch @api-access.yaml
+```
+
+Patch one control plane node at a time. kube-apiserver restarts on the patched node, and the
+API stays available while another control plane node is healthy. Before you patch the next
+node, wait until the patched node's API server answers `ok`:
+
+```bash
+kubectl --kubeconfig <cloud-kubeconfig> --server "https://<controlplane-public-ip>:6443" get --raw /readyz
+```
+
+For an installation without OIDC login, leave out the `apiServer` block. A strategic merge
+patch keeps the keys that it does not name, so leaving out the block does not turn OIDC login
+off on a node that has it. To turn it off, set `kube_apiserver_oidc = null` and delete the six
+keys from each control plane node, one node at a time. Talos does not take a JSON patch for a
+multi-document machine configuration, so the patch deletes the keys with `$patch: delete`:
+
+```bash
+cat > api-oidc-off.yaml <<'EOF'
+cluster:
+  apiServer:
+    extraArgs:
+      oidc-issuer-url:
+        $patch: delete
+      oidc-client-id:
+        $patch: delete
+      oidc-username-claim:
+        $patch: delete
+      oidc-username-prefix:
+        $patch: delete
+      oidc-groups-claim:
+        $patch: delete
+      oidc-groups-prefix:
+        $patch: delete
+EOF
+talosctl -n <controlplane-address> patch machineconfig --mode=no-reboot --patch @api-oidc-off.yaml
+```
 
 ## Talos Installation Approach
 
@@ -249,11 +360,18 @@ After `tofu apply` completes, follow these steps to complete the cluster setup.
 
 ### 1. Get kubeconfig
 
+`<talosconfig>` is the file for the `talosconfig` output. The Talos API of a node admits only
+`admin_ips` in lockdown mode, so run this from one of them:
+
 ```bash
-tofu output -raw kubeconfig > <cloud-kubeconfig>
+tofu output -raw talosconfig > <talosconfig>
+talosctl --talosconfig <talosconfig> -n <controlplane-public-ip> kubeconfig --force <cloud-kubeconfig>
 export KUBECONFIG=<cloud-kubeconfig>
 kubectl get nodes  # Should show nodes in NotReady state
 ```
+
+The certificate in this kubeconfig expires after `admin_kubeconfig_cert_lifetime`. To get a
+new one, run the `talosctl` command again ([Kubernetes API Access](#kubernetes-api-access)).
 
 ### 2. Install Cilium CNI
 
