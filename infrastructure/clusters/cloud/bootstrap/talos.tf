@@ -144,10 +144,32 @@ data "talos_machine_configuration" "controlplane" {
         # default-watch-cache-size halved from upstream default (100→50) to
         # contain watch-cache memory growth that OOM-restarted the apiservers
         # every few days on such nodes.
+        #
+        # With kube_apiserver_oidc set, kube-apiserver also accepts ID tokens that
+        # the issuer signs for the client ID (README.md "Kubernetes API Access").
+        # Every username and group from a token gets the prefix "oidc:", so a token
+        # never names a system: user or group. The --oidc-* flags exclude
+        # --authentication-config; Talos sets no authentication config of its own.
         apiServer = {
-          extraArgs = {
-            "default-watch-cache-size" = "50"
-          }
+          extraArgs = merge(
+            { "default-watch-cache-size" = "50" },
+            var.kube_apiserver_oidc == null ? {} : {
+              "oidc-issuer-url"      = var.kube_apiserver_oidc.issuer_url
+              "oidc-client-id"       = var.kube_apiserver_oidc.client_id
+              "oidc-username-claim"  = "preferred_username"
+              "oidc-username-prefix" = "oidc:"
+              "oidc-groups-claim"    = "groups"
+              "oidc-groups-prefix"   = "oidc:"
+            }
+          )
+        }
+        # Lifetime of the admin kubeconfig that this node's Talos API issues
+        # (talosctl kubeconfig, talos_cluster_kubeconfig below). Its certificate is
+        # in system:masters and cannot be revoked, so the lifetime bounds a leaked
+        # copy. Like every key here, it reaches only nodes created after the change
+        # (README.md "Kubernetes API Access" patches existing nodes).
+        adminKubeconfig = {
+          certLifetime = var.admin_kubeconfig_cert_lifetime
         }
         # Expose metrics for Prometheus scraping
         # By default, Talos binds these to the loopback address, unreachable from pods
