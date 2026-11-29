@@ -144,6 +144,10 @@ This approach:
 | Age Private Key | Talos machine config / K8s Secret | Decrypt in cluster |
 | Backup | Secure offline storage | Disaster recovery |
 
+On 2026-11-29 the platform's age key was replaced: every SOPS file in use was re-encrypted to
+the new key, Argo CD and the operator's key file hold only the new key, and the operator
+removed every offline copy of the previous key.
+
 ## Rationale
 
 ### Why SOPS + Age as Primary?
