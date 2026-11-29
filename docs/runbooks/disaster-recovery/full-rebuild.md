@@ -181,7 +181,7 @@ plane node. If `lockdown_mode` is `true`, do these steps from an address in `adm
 
 ```bash
 tofu output -raw talosconfig > <talosconfig>
-talosctl --talosconfig <talosconfig> -n <controlplane-public-ip> kubeconfig --force <cloud-kubeconfig>
+talosctl --talosconfig <talosconfig> -e <controlplane-public-ip> -n <controlplane-public-ip> kubeconfig --force <cloud-kubeconfig>
 export KUBECONFIG=<cloud-kubeconfig>
 
 # Verify connection (nodes will be NotReady without CNI)
