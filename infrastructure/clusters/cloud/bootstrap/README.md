@@ -195,7 +195,7 @@ machine:
         aliases:
           - <api_subdomain>.<domain>
 EOF
-talosctl -n <node-addresses> patch machineconfig --patch @api-host.yaml
+talosctl -e <controlplane-public-ip> -n <node-addresses> patch machineconfig --patch @api-host.yaml
 ```
 
 Lockdown mode does not reach the load balancer of the Cilium Gateway. The Hetzner CCM
@@ -229,7 +229,7 @@ lifetime is the only bound on a leaked admin kubeconfig. After the certificate e
 new kubeconfig from a control plane node:
 
 ```bash
-talosctl -n <controlplane-public-ip> kubeconfig --force <cloud-kubeconfig>
+talosctl -e <controlplane-public-ip> -n <controlplane-public-ip> kubeconfig --force <cloud-kubeconfig>
 ```
 
 This root keeps no admin kubeconfig in its state: it has no `talos_cluster_kubeconfig`
@@ -270,7 +270,7 @@ cluster:
   adminKubeconfig:
     certLifetime: <duration>
 EOF
-talosctl -n <controlplane-address> patch machineconfig --mode=no-reboot --patch @api-access.yaml
+talosctl -e <controlplane-address> -n <controlplane-address> patch machineconfig --mode=no-reboot --patch @api-access.yaml
 ```
 
 Patch one control plane node at a time. kube-apiserver restarts on the patched node, and the
@@ -305,7 +305,7 @@ cluster:
       oidc-groups-prefix:
         $patch: delete
 EOF
-talosctl -n <controlplane-address> patch machineconfig --mode=no-reboot --patch @api-oidc-off.yaml
+talosctl -e <controlplane-address> -n <controlplane-address> patch machineconfig --mode=no-reboot --patch @api-oidc-off.yaml
 ```
 
 ## Talos Installation Approach
@@ -365,7 +365,7 @@ After `tofu apply` completes, follow these steps to complete the cluster setup.
 
 ```bash
 tofu output -raw talosconfig > <talosconfig>
-talosctl --talosconfig <talosconfig> -n <controlplane-public-ip> kubeconfig --force <cloud-kubeconfig>
+talosctl --talosconfig <talosconfig> -e <controlplane-public-ip> -n <controlplane-public-ip> kubeconfig --force <cloud-kubeconfig>
 export KUBECONFIG=<cloud-kubeconfig>
 kubectl get nodes  # Should show nodes in NotReady state
 ```
@@ -589,7 +589,7 @@ machine:
           - mirror-registry-k8s-io.<internal_subdomain>.<domain>
           - local-registry.<internal_subdomain>.<domain>
 EOF
-talosctl -n <node-addresses> patch machineconfig --patch @registry-hosts.yaml
+talosctl -e <controlplane-public-ip> -n <node-addresses> patch machineconfig --patch @registry-hosts.yaml
 ```
 
 ### Registry Kubernetes Deployment
