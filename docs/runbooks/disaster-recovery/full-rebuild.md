@@ -33,6 +33,8 @@ Replace these placeholders with the values of your installation:
 
 | Placeholder | Value |
 |-------------|-------|
+| `<talosconfig>` | The absolute path of the Talos client configuration file for the cloud cluster |
+| `<controlplane-public-ip>` | The public IPv4 address of one control plane node. `tofu output controlplane_public_ips` shows them |
 | `<cloud-kubeconfig>` | The absolute path of the kubeconfig file for the cloud cluster. Use the path in the `KUBECONFIG_FILE` variable of the setup scripts in `infrastructure/clusters/cloud/scripts`: the scripts read only that path and ignore `KUBECONFIG` |
 | `<website-host>` | The public hostname of the website (the homepage) |
 | `<argocd-host>` | The public hostname of the ArgoCD UI |
@@ -174,8 +176,12 @@ This creates:
 
 ### Step 3: Get Kubeconfig
 
+Write the Talos client configuration to a file. Then get an admin kubeconfig from a control
+plane node. If `lockdown_mode` is `true`, do these steps from an address in `admin_ips`.
+
 ```bash
-tofu output -raw kubeconfig > <cloud-kubeconfig>
+tofu output -raw talosconfig > <talosconfig>
+talosctl --talosconfig <talosconfig> -e <controlplane-public-ip> -n <controlplane-public-ip> kubeconfig --force <cloud-kubeconfig>
 export KUBECONFIG=<cloud-kubeconfig>
 
 # Verify connection (nodes will be NotReady without CNI)
