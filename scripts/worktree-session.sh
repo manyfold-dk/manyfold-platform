@@ -18,16 +18,13 @@
 #
 # Environment files: the helper links no .env* file into a worktree and makes no copy of
 # one, so a worktree holds no environment file. On start and switch it removes .env*
-# symlinks that an earlier version of this helper created. A command in a worktree that
-# needs an environment value reads the main checkout's file by explicit path at the point
-# of use. Pass the file's path to the tool, or export the one variable that one command
-# needs:
+# symlinks that an earlier version of this helper created. An agent's shell reads no
+# environment file, in a worktree or in the main checkout. A command that needs a
+# credential gets it from the installation's credential helper, which puts the named
+# values in the environment of that one command only (docs/runbooks/README.md,
+# Prerequisites):
 #
-#   main="$(cd "$(git rev-parse --path-format=absolute --git-common-dir)/.." && pwd)"
-#   some-tool --env-file "$main/.env.cloud" ...
-#   HCLOUD_TOKEN="$(sed -n 's/^HCLOUD_TOKEN=//p' "$main/.env.cloud")" hcloud server list
-#
-# Do not source a whole environment file into an agent's shell.
+#   <credential-helper> NAME [NAME...] -- COMMAND [ARG...]
 #
 # OpenTofu working files: the helper also does not link the main checkout's
 # infrastructure/.working/ into a worktree, because it holds backend.hcl with the state
@@ -35,6 +32,7 @@
 # that an earlier version of this helper created. A tofu run from a worktree passes the
 # main checkout's files by explicit path, read at the point of use:
 #
+#   main="$(cd "$(git rev-parse --path-format=absolute --git-common-dir)/.." && pwd)"
 #   tofu init -backend-config="$main/infrastructure/.working/cloud/bootstrap/backend.hcl"
 #   tofu plan -var-file="$main/infrastructure/.working/cloud/bootstrap/terraform.tfvars"
 
@@ -140,7 +138,8 @@ show_help() {
     echo "    - Each session gets its own branch: feature/<task-name>"
     echo "    - Task names are normalized to lowercase dash form"
     echo "    - No .env* file and no infrastructure/.working/ is linked or copied into"
-    echo "      a worktree; a command reads the main checkout's file by explicit path"
+    echo "      a worktree; a command gets a credential from the credential helper, and"
+    echo "      tofu reads the main checkout's working files by explicit path"
     echo "      (see the header of this script)"
     echo "    - The shared agent workflow uses the same directory and branch layout"
     echo "    - Sessions are completely isolated - no conflicts between them"
