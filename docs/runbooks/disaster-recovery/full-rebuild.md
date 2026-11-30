@@ -33,6 +33,8 @@ Replace these placeholders with the values of your installation:
 
 | Placeholder | Value |
 |-------------|-------|
+| `<talosconfig>` | The absolute path of the Talos client configuration file for the cloud cluster |
+| `<controlplane-public-ip>` | The public IPv4 address of one control plane node. `tofu output controlplane_public_ips` shows them |
 | `<cloud-kubeconfig>` | The absolute path of the kubeconfig file for the cloud cluster. Use the path in the `KUBECONFIG_FILE` variable of the setup scripts in `infrastructure/clusters/cloud/scripts`: the scripts read only that path and ignore `KUBECONFIG` |
 | `<website-host>` | The public hostname of the website (the homepage) |
 | `<argocd-host>` | The public hostname of the ArgoCD UI |
@@ -96,13 +98,33 @@ Full rebuild typically involves:
 
 ## Procedure
 
+> **Warning:** If the store of your credential helper runs on the cluster that you rebuild, the
+> helper cannot read the store. Restore the credentials with the break-glass procedure of your
+> installation. Then use the form without a credential helper.
+
 ### Step 1: Destroy Existing Infrastructure (If Applicable)
 
 If infrastructure still exists and needs clean rebuild:
 
 ```bash
 cd infrastructure/clusters/cloud/bootstrap
-source ../../../.env.cloud
+```
+
+With a credential helper ([runbooks README](../README.md#prerequisites)):
+
+```bash
+# Destroy everything
+<credential-helper> <hcloud-token-name> CLOUDFLARE_API_TOKEN -- \
+  sh -c 'export HCLOUD_TOKEN="${<hcloud-token-name>}"; exec tofu destroy'
+
+# Wait for completion
+```
+
+Without a credential helper, read two variables only. Do not source the whole file:
+
+```bash
+export HCLOUD_TOKEN="$(sed -n 's/^<hcloud-token-name>=//p' <cloud-env-file> | head -1)"
+export CLOUDFLARE_API_TOKEN="$(sed -n 's/^CLOUDFLARE_API_TOKEN=//p' <cloud-env-file> | head -1)"
 
 # Destroy everything
 tofu destroy
@@ -114,10 +136,31 @@ tofu destroy
 
 ```bash
 cd infrastructure/clusters/cloud/bootstrap
-source ../../../.env.cloud
 
 # Initialize (if fresh clone)
 tofu init -backend-config=backend.hcl
+```
+
+If the state backend reads its keys from the environment, not from `backend.hcl`, run `tofu init`
+through the credential helper:
+
+```bash
+<credential-helper> AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY -- tofu init -backend-config=backend.hcl
+```
+
+With a credential helper ([runbooks README](../README.md#prerequisites)):
+
+```bash
+# Apply infrastructure
+<credential-helper> <hcloud-token-name> CLOUDFLARE_API_TOKEN -- \
+  sh -c 'export HCLOUD_TOKEN="${<hcloud-token-name>}"; exec tofu apply'
+```
+
+Without a credential helper, read two variables only. Do not source the whole file:
+
+```bash
+export HCLOUD_TOKEN="$(sed -n 's/^<hcloud-token-name>=//p' <cloud-env-file> | head -1)"
+export CLOUDFLARE_API_TOKEN="$(sed -n 's/^CLOUDFLARE_API_TOKEN=//p' <cloud-env-file> | head -1)"
 
 # Apply infrastructure
 tofu apply
@@ -133,8 +176,12 @@ This creates:
 
 ### Step 3: Get Kubeconfig
 
+Write the Talos client configuration to a file. Then get an admin kubeconfig from a control
+plane node. If `lockdown_mode` is `true`, do these steps from an address in `admin_ips`.
+
 ```bash
-tofu output -raw kubeconfig > <cloud-kubeconfig>
+tofu output -raw talosconfig > <talosconfig>
+talosctl --talosconfig <talosconfig> -e <controlplane-public-ip> -n <controlplane-public-ip> kubeconfig --force <cloud-kubeconfig>
 export KUBECONFIG=<cloud-kubeconfig>
 
 # Verify connection (nodes will be NotReady without CNI)

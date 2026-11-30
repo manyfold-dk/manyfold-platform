@@ -1,8 +1,8 @@
-# Backstage
+# ManyStage
 
-The platform's developer portal: a [Backstage](https://backstage.io) app whose software catalog
-reads the platform's components, systems and APIs from Git. It was generated with
-`@backstage/create-app` and uses the new backend system and the new frontend system.
+ManyStage is the platform's developer portal: a [Backstage](https://backstage.io) app whose
+software catalog reads the platform's components, systems and APIs from Git. It was generated
+with `@backstage/create-app` and uses the new backend system and the new frontend system.
 
 Users sign in through OpenID Connect against the installation's Keycloak realm. The catalog's
 source of truth is Git. The PostgreSQL database next to the app is not backed up: the backend
@@ -13,8 +13,9 @@ re-ingests the catalog from Git, and the rest of its state is an accepted loss (
 
 | Path | What it is |
 |---|---|
-| `packages/app/` | The frontend. `src/modules/auth/` adds the OIDC sign-in page and its API |
+| `packages/app/` | The frontend. `src/modules/auth/` adds the OIDC sign-in page and its API; `src/modules/theme/` the theme, see [Theme](#theme) |
 | `packages/backend/` | The backend, which also serves the built frontend |
+| `plugins/conformance/`, `plugins/conformance-backend/` | The Baseline conformance card and the route that serves its data |
 | `app-config.yaml` | Local development defaults: in-memory SQLite, guest sign-in, example entities in `examples/` |
 | `app-config.production.yaml` | Production: PostgreSQL, OIDC, the catalog locations; every installation value is an environment variable |
 | `Dockerfile` | The image, built from this directory |
@@ -48,6 +49,27 @@ yarn test
 yarn build:backend
 ```
 
+## Theme
+
+The module `packages/app/src/modules/theme/` styles the portal in the Manyfold design system.
+It replaces Backstage's built-in light and dark themes with two built by `createUnifiedTheme`,
+under the same theme ids, so a user's stored choice still applies. `tokens.ts` holds the
+design system's colours, light and dark, its fonts and the corner radius. `themes.ts` maps
+them onto the Material UI palette and typography and adds a few component overrides.
+`styles.css` sets the same colours and fonts as the variables of the Backstage UI components,
+which the catalog pages use. The dark theme's solid primary and secondary buttons carry ink
+text instead of white, because white on the dark theme's brand blue is below a contrast of
+4.5:1. For the same reason buttons in both themes press with a fainter ripple.
+
+The fonts, Inter and JetBrains Mono, come from the `@fontsource` packages. The frontend bundle
+carries them and the backend serves them from the portal's own origin, so the browser loads no
+font from a third party and the default Content Security Policy needs no change.
+
+To change a colour, change its value in `tokens.ts` and the same value in `styles.css`, then
+check both themes with `yarn start` (Settings, Appearance). The sidebar is dark in both themes;
+its colours are `nav` in `tokens.ts`. The logo, the mark and the wordmark ManyStage, is inline
+SVG in `src/modules/nav/`; the design system fixes the colours of the mark's bars.
+
 ## Configuration
 
 The image starts the backend with `app-config.yaml` and `app-config.production.yaml`. The
@@ -65,6 +87,11 @@ production file reads these environment variables:
 | `AUTH_OIDC_CLIENT_ID` | OIDC client | `backstage` |
 | `AUTH_OIDC_CLIENT_SECRET` | OIDC client secret | Secret `backstage-oidc`, key `AUTH_OIDC_CLIENT_SECRET` |
 | `AUTH_SESSION_SECRET` | `auth.session.secret`: signs the session cookie the OIDC login needs | Secret `backstage-oidc`, key `AUTH_SESSION_SECRET` |
+| `TECHDOCS_BUCKET` | TechDocs publisher: the bucket name | Secret `backstage-techdocs-bucket`, key `TECHDOCS_BUCKET` |
+| `TECHDOCS_ENDPOINT` | TechDocs publisher: the S3-compatible endpoint URL | Secret `backstage-techdocs-bucket`, key `TECHDOCS_ENDPOINT` |
+| `TECHDOCS_ACCESS_KEY_ID` | TechDocs publisher: access key | Secret `backstage-techdocs-bucket`, key `TECHDOCS_ACCESS_KEY_ID` |
+| `TECHDOCS_SECRET_ACCESS_KEY` | TechDocs publisher: secret key | Secret `backstage-techdocs-bucket`, key `TECHDOCS_SECRET_ACCESS_KEY` |
+| `TECHDOCS_REGION` | TechDocs publisher: the region the S3 client signs for | `us-east-1` |
 | `NODE_OPTIONS` | Heap limit below the container's memory limit | `--max-old-space-size=1536` |
 
 A third file, `app-config.instance.yaml`, is not in this repository. The installation mounts it
@@ -76,6 +103,7 @@ installation and is not a secret:
 |---|---|
 | `app.baseUrl`, `backend.baseUrl`, `backend.cors.origin` | The portal's public URL |
 | `auth.providers.oidc.production.metadataUrl` | The Keycloak realm's metadata URL |
+| `conformance.sourceUrl` | The URL of `conformance.json`; see [Baseline conformance card](#baseline-conformance-card) |
 | `catalog.locations` | Further catalog files, if any. A list in a later file replaces the whole list, so repeat the two public locations of `app-config.production.yaml` |
 | `organization.name`, `app.title` | Optional display names |
 
@@ -87,18 +115,102 @@ The production configuration:
 - **The catalog** reads `catalog/all.yaml` of this repository and `catalog-info.yaml` of
   `estate-baseline`, both public. It accepts the kinds Component, System, API, Resource,
   Location, Domain, Group, User and Template.
-- **TechDocs** is set to an external builder with the local publisher in `/tmp/techdocs`. A CI
-  build of the docs and an object-storage publisher come later.
+- **TechDocs** is built by the backend and published to an S3-compatible bucket; see
+  [TechDocs](#techdocs).
 - **The guest provider** stays configured in `app-config.yaml` for development. The backend
   does not load its module outside `NODE_ENV=development`, and the sign-in page shows only
   Keycloak when `auth.environment` is `production`.
+
+## TechDocs
+
+The backend builds an entity's documentation the first time someone opens it, and again
+when the source has changed (`techdocs.builder: local`). It reads the source at the
+entity's `backstage.io/techdocs-ref` annotation, runs mkdocs with the `techdocs-core`
+plugin inside the container (`techdocs.generator.runIn: local`), and uploads the site to
+the bucket (`techdocs.publisher.type: awsS3`, path-style addressing for an S3-compatible
+store). The bucket keeps the built sites across Pod replacements.
+
+The backend builds instead of CI because publishing from CI would put the bucket's
+credentials into every documented repository, and several of them are public. ADR 0060 D4
+is adjusted accordingly.
+
+- **Python in the image.** The runtime stage installs `python3` and a virtual environment
+  at `/opt/techdocs` from `requirements.txt`: `mkdocs-techdocs-core` at an exact version,
+  which pins its own plugins exactly. Renovate updates the file.
+- **Writable paths.** The generator works in `os.tmpdir()`, which is `/tmp`, the
+  `emptyDir` of the read-only Pod.
+- **A repository's docs.** A repository opts in with a `mkdocs.yml` next to its
+  `catalog-info.yaml` and the annotation `backstage.io/techdocs-ref: dir:.`. This
+  repository's own `mkdocs.yml` at the root is an example. The generator removes mkdocs keys
+  and plugins outside its allow-list before it builds.
+- **Bucket and credentials.** The installation creates the Secret
+  `backstage-techdocs-bucket` with the four keys `TECHDOCS_BUCKET`, `TECHDOCS_ENDPOINT`,
+  `TECHDOCS_ACCESS_KEY_ID` and `TECHDOCS_SECRET_ACCESS_KEY`. The base sets
+  `TECHDOCS_REGION` to `us-east-1`; an overlay changes it where the store needs a real
+  region.
+
+Build a repository's site locally the same way, with the image:
+
+```sh
+docker run --rm -v "$PWD:/src:ro" --entrypoint sh backstage \
+  -c 'cp -r /src /tmp/in && cd /tmp/in && mkdocs build -d /tmp/out'
+```
+
+## Baseline conformance card
+
+Every Component's overview page carries the card "Baseline conformance". It shows, for the
+repository the entity names in its `github.com/project-slug` annotation, one row per
+baseline check: the check's name, its status, when it ran, and a link to each deviation ADR
+the repository records. A component without results shows "No conformance data for this
+component" and the time the file was generated.
+
+The data is one file, `conformance.json`, which the estate's scheduled conformance job
+writes to a branch of a repository:
+
+```json
+{
+  "generated_at": "<ISO-8601>",
+  "estate_baseline_commit": "<40 hex>",
+  "results": [
+    {
+      "repository": "<owner>/<repo>",
+      "check": "conformance|agent",
+      "exit_code": 0,
+      "timestamp": "<ISO-8601>",
+      "deviation_adrs": ["<url>"]
+    }
+  ]
+}
+```
+
+| `exit_code` | Status |
+|---|---|
+| `0` | clean |
+| `3` | drift |
+| anything else | check failed: the check itself did not complete |
+
+The plugin `conformance-backend` reads the file from `conformance.sourceUrl` through the
+backend's URL reader, which authenticates with the GitHub integration's token, keeps it for
+five minutes and serves it at `/api/conformance/conformance.json` with `fetched_at` added.
+The card calls that route with the signed-in user's token. The repository ships no URL:
+the installation sets `conformance.sourceUrl` in `app-config.instance.yaml`. For a file in a
+private repository it is the `github.com` blob URL, because the GitHub reader matches only
+the integration's host:
+
+```yaml
+conformance:
+  sourceUrl: https://github.com/<owner>/<repo>/blob/<branch>/conformance.json
+```
+
+Without it the route answers 503 and the card shows the error.
 
 ## Image
 
 `Dockerfile` builds in three stages on `node:24-bookworm-slim`: the first installs every
 workspace, type-checks and builds the backend bundle; the second installs the backend's
 production dependencies from the bundle's skeleton; the third holds the bundle, those
-dependencies and the two config files, owned by root and run as uid 1000. The process writes
+dependencies, the two config files and the TechDocs generator's Python environment, owned by
+root and run as uid 1000. The process writes
 only to `/tmp`, so it runs with a read-only root filesystem.
 
 ```sh
@@ -123,8 +235,8 @@ The installation's overlay adds:
 
 - the image tag, with a Kustomize `images:` entry;
 - `app-config.instance.yaml`, mounted at `/app/instance/`, and the extra `--config` argument;
-- the Secrets `backstage-postgres`, `backstage-github-token`, `backstage-oidc` and the pull
-  secret `ghcr-credentials`;
+- the Secrets `backstage-postgres`, `backstage-github-token`, `backstage-oidc`,
+  `backstage-techdocs-bucket` and the pull secret `ghcr-credentials`;
 - the route and `pod-security.kubernetes.io/enforce`.
 
 ## Known quirk

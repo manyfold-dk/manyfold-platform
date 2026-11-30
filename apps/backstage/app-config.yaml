@@ -1,5 +1,5 @@
 app:
-  title: Manyfold Platform
+  title: ManyStage
   baseUrl: http://localhost:3000
 
   # Enable all packages by default, this will discover packages from packages/app/package.json
@@ -17,40 +17,25 @@ app:
     #     config:
     #       path: /
 
-    # Visit tracking records which pages users navigate to and is disabled by default.
-    # Enable it to populate the Most Visited and Recently Visited widgets on the Home page.
-    # Visit data is stored via UserSettings storage if available, otherwise browser localStorage.
-    # - api:home/visits: true
-    # - app-root-element:home/visit-listener: true
+    # Visit tracking records which pages each user navigates to (path without the query
+    # string, display name, optional entity reference, hit count, last visit; the latest 100
+    # distinct paths per user) and fills the Most Visited and Recently Visited widgets on the
+    # Home page. A signed-in user's visits go to the user-settings backend; without a user
+    # token the storage API writes to browser localStorage instead.
+    - api:home/visits: true
+    - app-root-element:home/visit-listener: true
     - home-page-widget:home/toolkit:
         config:
           tools:
+            - url: https://github.com/manyfold-dk/manyfold-platform
+              label: Platform reference
+              icon: github
             - url: https://backstage.io/docs
-              label: Docs
+              label: Backstage docs
               icon: docs
-            - url: https://github.com/backstage/backstage
-              label: GitHub
-              icon: github
-            - url: https://github.com/backstage/backstage/blob/master/CONTRIBUTING.md
-              label: Contributing
-              icon: docs
-            - url: https://backstage.io/plugins
-              label: Plugins Directory
-              icon: kind:component
-            - url: https://github.com/backstage/backstage/issues/new/choose
-              label: Submit New Issue
-              icon: github
-    - home-page-widget:home/world-clock:
-        config:
-          clockConfigs:
-            - label: NYC
-              timeZone: America/New_York
-            - label: UTC
-              timeZone: UTC
-            - label: STO
-              timeZone: Europe/Stockholm
-            - label: TYO
-              timeZone: Asia/Tokyo
+    # The world clock and the random joke widgets are not offered.
+    - home-page-widget:home/world-clock: false
+    - home-page-widget:home/random-joke: false
     - page:home:
         config:
           defaultConfig:
@@ -70,18 +55,8 @@ app:
               row: 2
               width: 4
               height: 4
-            - component: HomePageRandomJoke
-              column: 8
-              row: 2
-              width: 4
-              height: 4
             - component: HomePageToolkit
               column: 4
-              row: 6
-              width: 4
-              height: 3
-            - component: HomePageWorldClock
-              column: 8
               row: 6
               width: 4
               height: 3
