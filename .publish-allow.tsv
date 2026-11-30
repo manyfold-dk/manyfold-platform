@@ -173,6 +173,10 @@ exact version	127.0.0	docs/adr/0008-container-registry-strategy.md
 exact version	127.0.0	docs/runbooks/applications/debug.md
 exact version	127.0.0	docs/runbooks/disaster-recovery/openbao-raft-restore.md
 exact version	127.0.0	docs/runbooks/talos/upgrade-os.md
+# The cloud provider's metadata service: a fixed link-local address, the same on every server,
+# not an installation's address; the policy that denies it must name it. It also reads as a version
+IPv4 address	169.254.169.254	platform/resources/cloud/cluster-network-policies/deny-hetzner-metadata.yaml
+exact version	169.254.169	platform/resources/cloud/cluster-network-policies/deny-hetzner-metadata.yaml
 # The platform's own in-cluster service addresses (the API server and the platform's own
 # components), its layout like its paths (owner, 2026-09-24); allowed per file
 cluster-internal host	.cluster.local	docs/runbooks/applications/debug.md
@@ -269,6 +273,8 @@ repository path	apps/backstage/
 exact version	*	apps/backstage/package.json
 exact version	*	apps/backstage/packages/app/package.json
 exact version	*	apps/backstage/packages/backend/package.json
+exact version	*	apps/backstage/plugins/conformance/package.json
+exact version	*	apps/backstage/plugins/conformance-backend/package.json
 exact version	*	apps/backstage/yarn.lock
 # The Backstage release the app was generated from, which the Backstage CLI reads
 exact version	*	apps/backstage/backstage.json
@@ -277,3 +283,5 @@ exact version	*	apps/backstage/base/postgres.yaml
 # SVG path coordinates in the generated logos read as versions
 exact version	*	apps/backstage/packages/app/src/modules/nav/LogoFull.tsx
 exact version	*	apps/backstage/packages/app/src/modules/nav/LogoIcon.tsx
+# The TechDocs generator's Python requirement, an upstream version (ADR-0055)
+exact version	*	apps/backstage/requirements.txt
