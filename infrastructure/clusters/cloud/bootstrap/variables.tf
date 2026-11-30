@@ -2,11 +2,12 @@
 # Inputs
 #
 # Every installation value is a required input without a default; gateway_ip
-# defaults to null because its value exists only after the first apply. The
-# installation supplies them in instance.auto.tfvars (loaded automatically) or
-# in a -var-file; see README.md "Inputs". The variables of the redirect and
-# brand DNS zones are declared in dns.tf, beside the only resources that use
-# them.
+# defaults to null because its value exists only after the first apply.
+# kube_apiserver_oidc has no default either, but accepts null: an installation
+# without OIDC login sets it to null explicitly. The installation supplies the
+# values in instance.auto.tfvars (loaded automatically) or in a -var-file; see
+# README.md "Inputs". The variables of the redirect and brand DNS zones are
+# declared in dns.tf, beside the only resources that use them.
 # -----------------------------------------------------------------------------
 
 # -----------------------------------------------------------------------------
@@ -183,4 +184,41 @@ variable "lockdown_closes_api_load_balancer" {
 variable "admin_ips" {
   description = "List of admin IP addresses allowed during lockdown (CIDR format, e.g., '<admin-address>/32')"
   type        = list(string)
+}
+
+# -----------------------------------------------------------------------------
+# Kubernetes API access
+# -----------------------------------------------------------------------------
+
+variable "kube_apiserver_oidc" {
+  description = "OIDC login for kube-apiserver: the issuer URL and the client ID that the ID tokens must carry; null for no OIDC login. Required: an installation without OIDC login sets null (README.md \"Kubernetes API Access\")"
+  type = object({
+    issuer_url = string
+    client_id  = string
+  })
+  nullable = true
+
+  validation {
+    condition = var.kube_apiserver_oidc == null ? true : (
+      startswith(var.kube_apiserver_oidc.issuer_url, "https://") &&
+      length(trimspace(var.kube_apiserver_oidc.client_id)) > 0
+    )
+    error_message = "kube_apiserver_oidc must be null, or carry an https:// issuer_url and a non-empty client_id."
+  }
+}
+
+variable "admin_kubeconfig_cert_lifetime" {
+  description = "Lifetime of the client certificate in every admin kubeconfig that a control plane node's Talos API issues (talosctl kubeconfig): Talos cluster.adminKubeconfig.certLifetime, a Go duration such as \"8h\" (README.md \"Kubernetes API Access\")"
+  type        = string
+
+  # timeadd parses the value with Go's duration parser, as Talos does. The
+  # comparison rejects zero, negative and overflowing values: Talos would read a
+  # zero lifetime as its one-year default.
+  validation {
+    condition = try(
+      timecmp(timeadd("2000-01-01T00:00:00Z", var.admin_kubeconfig_cert_lifetime), "2000-01-01T00:01:00Z") >= 0,
+      false
+    )
+    error_message = "admin_kubeconfig_cert_lifetime must be a Go duration of at least one minute, such as \"8h\" or \"90m\"."
+  }
 }
