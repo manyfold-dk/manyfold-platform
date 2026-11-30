@@ -29,7 +29,7 @@ spec:
       # Note: Using Alpine to download KSOPS binary because the viaductoss/ksops image is distroless
       initContainers:
         - name: install-ksops
-          # Pinned Alpine 3.21 multi-arch manifest (works on both arm64 and amd64)
+          # Pinned Alpine multi-arch manifest (works on both arm64 and amd64)
           image: alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
           command: ["/bin/sh", "-c"]
           args:
