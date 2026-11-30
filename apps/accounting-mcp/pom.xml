@@ -16,7 +16,7 @@
   <description>Dinero accounting integration (MCP connector + REST passthrough) for one organisation (ADR-0043)</description>
 
   <properties>
-    <!-- Java 25 (maven.compiler.release), Quarkus 3.36.0 (quarkus.platform.*) and the
+    <!-- Java 25 (maven.compiler.release), the Quarkus version (quarkus.platform.*) and the
          quarkus-bom import are inherited from the repository parent, build/parent/pom.xml. -->
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <!-- Lint: configuration and plugin versions come from the parent (build/lint/). -->
