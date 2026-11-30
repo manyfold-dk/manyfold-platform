@@ -120,9 +120,3 @@ output "talosconfig" {
   value       = try(data.talos_client_configuration.this.talos_config, null)
   sensitive   = true
 }
-
-output "kubeconfig" {
-  description = "Kubernetes kubeconfig (save to ~/.kube/config)"
-  value       = try(talos_cluster_kubeconfig.this.kubeconfig_raw, null)
-  sensitive   = true
-}
