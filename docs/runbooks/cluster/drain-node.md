@@ -84,6 +84,8 @@ Now safe to:
 - Reboot: `talosctl reboot --nodes <node-ip>`
 - Remove node: Continue to node deletion
 
+> **Note:** A Talos reboot starts the kubelet graceful node shutdown, which Talos enables by default. The kubelet stops each pod on the node and gives the pod the status Failed. For a pod that is not a DaemonSet pod, the controller of the pod then starts a new pod on a different node. Thus a reboot without a drain is a drain without control. Only `talosctl reboot --mode force` keeps the pods on the node. The force mode skips the graceful teardown and stops the processes like a power failure.
+
 ### Step 6: Uncordon (After Maintenance)
 
 When maintenance is complete:
