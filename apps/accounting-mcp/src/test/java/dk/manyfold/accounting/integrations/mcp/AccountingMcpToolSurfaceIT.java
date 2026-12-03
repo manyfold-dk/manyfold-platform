@@ -18,9 +18,10 @@ import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 /**
- * Pins the exact MCP tool surface (ADR-0043): the read tool {@code integration_get} plus exactly
- * the seven allowlisted Dinero write tools -- no generic write passthrough. A failure here means
- * the agent surface changed: that is a guardrail review, not a flaky test.
+ * Pins the exact MCP tool surface (ADR-0043): the read tool {@code integration_get}, which serves
+ * both vendors, plus exactly the seven allowlisted Dinero write tools -- no generic write
+ * passthrough and no e-conomic write tool. A failure here means the agent surface changed: that is
+ * a guardrail review, not a flaky test.
  */
 @QuarkusTest
 class AccountingMcpToolSurfaceIT {
@@ -75,6 +76,41 @@ class AccountingMcpToolSurfaceIT {
                         + writeToolCount
                         + " -- add the new tool to EXPECTED_WRITE_TOOLS or remove it from the"
                         + " surface");
+              })
+          .thenAssertResults();
+    }
+  }
+
+  /**
+   * The one read tool serves both vendors: its description names both vendor keys with an example
+   * path each, and it stays read-only over the wire.
+   */
+  @Test
+  @TestSecurity(user = "claude-agent", roles = "integration-reader")
+  void readToolNamesBothVendorsAndStaysReadOnly() {
+    try (McpStreamableTestClient client = McpAssured.newConnectedStreamableClient()) {
+      client
+          .when()
+          .toolsList(
+              page -> {
+                McpAssured.ToolInfo read = page.findByName("integration_get");
+                assertNotNull(read);
+                String description = read.description();
+                assertTrue(description.contains("\"dinero\""), "must name the dinero key");
+                assertTrue(description.contains("\"economic\""), "must name the economic key");
+                assertTrue(description.contains("v1/{organizationId}/accountingyears"));
+                for (String path :
+                    java.util.List.of(
+                        "accounting-years",
+                        "accounting-years/{year}/periods",
+                        "accounting-years/{year}/entries",
+                        "accounts",
+                        "journals/{journalNumber}/entries")) {
+                  assertTrue(
+                      description.contains("\"" + path + "\""), "must give e-conomic path " + path);
+                }
+                assertTrue(read.annotations().orElseThrow().readOnlyHint(), "readOnlyHint");
+                assertFalse(read.annotations().orElseThrow().destructiveHint(), "destructiveHint");
               })
           .thenAssertResults();
     }
