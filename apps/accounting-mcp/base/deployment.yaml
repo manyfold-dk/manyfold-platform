@@ -1,8 +1,10 @@
 # accounting-mcp Deployment. ADR-0043.
 #
 # The overlay sets the image tag, the registry pull secret and the identity provider's issuer.
-# Ships config-gated: with the DINERO_* secret keys blank the service runs inert
-# (every read/write returns 503) until the personal-integration credentials are present.
+# Ships config-gated: with the DINERO_* secret keys blank the Dinero integration runs inert
+# (every read/write returns 503) until the personal-integration credentials are present. The
+# e-conomic tokens are optional references: without the Secret economic-credentials the pod
+# starts, and e-conomic reads return 503 until both tokens are present.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -16,11 +18,12 @@ metadata:
     argocd.argoproj.io/sync-wave: "1"
 spec:
   # MUST stay 1, and do NOT add an HPA. The Dinero rate limiter (DineroRateLimiter, 55 req/min
-  # against the vendor's 60) is an in-JVM fixed-window bucket with no shared state, so every
+  # against the vendor's 60) is an in-JVM sliding-window bucket with no shared state, so every
   # replica gets its OWN full allowance: 2 replicas silently means 110 req/min and Dinero starts
   # returning 429. Nothing detects this at deploy time -- the pods look healthy and calls just
-  # begin failing under load. Scaling out requires moving the limiter to shared state (Redis or
-  # the existing Postgres) FIRST. See ADR-0043 and apps/accounting-mcp/README.md.
+  # begin failing under load. The e-conomic limiter (30 req/min, in EconomicProxyClient) is
+  # in-JVM too and doubles the same way. Scaling out requires moving both limiters to shared
+  # state (Redis or the existing Postgres) FIRST. See ADR-0043 and apps/accounting-mcp/README.md.
   replicas: 1
   revisionHistoryLimit: 3
   strategy:
@@ -116,6 +119,21 @@ spec:
                 secretKeyRef:
                   name: dinero-credentials
                   key: organization-id
+            # e-conomic read-only tokens (absent or blank -> inert 503). Optional, unlike the Dinero
+            # references above: the pod must start, and stay inert, while the Secret
+            # economic-credentials does not exist.
+            - name: ECONOMIC_APP_SECRET_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: economic-credentials
+                  key: app-secret-token
+                  optional: true
+            - name: ECONOMIC_AGREEMENT_GRANT_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: economic-credentials
+                  key: agreement-grant-token
+                  optional: true
           resources:
             requests:
               memory: "384Mi"

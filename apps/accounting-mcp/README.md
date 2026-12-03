@@ -1,8 +1,8 @@
 # accounting-mcp
 
-Quarkus service that fronts the [Dinero](https://dinero.dk) accounting API for one
-organisation and exposes it to Cowork/Claude as an OAuth 2.1 MCP connector. See
-ADR-0043 (not yet published).
+Quarkus service that fronts two accounting APIs for one organisation and exposes them to
+Cowork/Claude as an OAuth 2.1 MCP connector: [Dinero](https://dinero.dk), for reads and named
+writes, and e-conomic, for reads only. See ADR-0043 (not yet published).
 
 ## Table of Contents
 
@@ -20,7 +20,7 @@ ADR-0043 (not yet published).
 Three front doors over one in-process integration layer:
 
 - **MCP connector** `/mcp` (Streamable HTTP) -- the agent front door for Cowork/Claude.
-- **REST passthrough** `/api/integrations/dinero/**` -- GET/HEAD only, kept internal for now.
+- **REST passthrough** `/api/integrations/<vendor>/**` -- GET/HEAD only, kept internal for now.
 - **Receipt upload** `/api/integrations/dinero/files` -- named multipart write resource, exposed
   publicly but bearer- and writer-gated.
 
@@ -28,7 +28,9 @@ The MCP read tool and REST passthrough delegate to `IntegrationGateway`, which o
 read guardrails (role gate, vendor allowlist, read-only method policy, audit). The upload resource
 does not relax that read-only gateway: like MCP writes, it goes directly through
 `IntegrationWriteExecutor` (atomic idempotency ledger + audit) to a named `DineroWriter` operation.
-Per-vendor credential injection and host pinning live in `DineroProxyClient`.
+Per-vendor credential injection and host pinning live in one `VendorProxy` bean per vendor:
+`DineroProxyClient` (vendor key `dinero`) and `EconomicProxyClient` (vendor key `economic`).
+e-conomic has no writer and no write tool.
 
 ## Endpoints
 
@@ -36,16 +38,17 @@ Per-vendor credential injection and host pinning live in `DineroProxyClient`.
 |------|---------|------|
 | `/mcp`, `/mcp/*` | MCP Streamable HTTP transport | Bearer (OIDC `mcp` tenant, `aud=accounting-mcp`) |
 | `/.well-known/oauth-protected-resource/mcp` | RFC 9728 protected-resource metadata | Public |
-| `/api/integrations/dinero/**` | REST read passthrough (GET/HEAD) | Bearer (default OIDC tenant) |
+| `/api/integrations/<vendor>/**` | REST read passthrough (GET/HEAD); `<vendor>` is `dinero` or `economic` | Bearer (default OIDC tenant) |
 | `POST /api/integrations/dinero/files` | Multipart receipt upload (`file` part) | Bearer (`aud=accounting-mcp`) + `integration-writer` |
 | `/q/health/live`, `/q/health/ready` | Health probes | Public |
 | `/q/metrics` | Prometheus metrics | Public |
 
 ## MCP tools
 
-- `integration_get(service, path, query)` -- read-only Dinero passthrough (gated on
-  `integration-reader`). The `{organizationId}` placeholder in `path` is substituted with the
-  configured FirmaId server-side.
+- `integration_get(service, path, query)` -- read-only passthrough to either vendor (gated on
+  `integration-reader`); `service` is `dinero` or `economic`. For Dinero, the `{organizationId}`
+  placeholder in `path` is substituted with the configured FirmaId server-side. For e-conomic,
+  nothing is substituted, and the query pages with `skippages` and `pagesize`.
 - Named write tools (gated on `integration-writer`) -- `dinero_upsert_contact`,
   `dinero_create_invoice_draft`, `dinero_book_invoice`, `dinero_create_purchase_voucher`,
   `dinero_create_manual_voucher`, `dinero_book_purchase_voucher`, and
@@ -100,6 +103,8 @@ Credentials come from the environment (12-factor); blank keeps the service inert
 | `DINERO_API_KEY` | Organization API key (password grant username + password) |
 | `DINERO_ORGANIZATION_ID` | OrganizationId / FirmaId of the organisation |
 | `DINERO_BASE_URL` / `DINERO_AUTH_URL` | Overridable API base + token endpoint |
+| `ECONOMIC_APP_SECRET_TOKEN` / `ECONOMIC_AGREEMENT_GRANT_TOKEN` | e-conomic app secret token and agreement grant token, sent as `X-AppSecretToken` / `X-AgreementGrantToken`. In the Deployment both are optional references to the Secret `economic-credentials`: without it the pod starts and e-conomic stays inert |
+| `ECONOMIC_BASE_URL` | Overridable e-conomic API base (default `https://restapi.e-conomic.com`) |
 | `DB_URL`, or in production `DB_HOST` / `DB_NAME` / `DB_PORT` (5432); `DB_USERNAME` / `DB_PASSWORD` | Postgres for the write ledger. Dev mode reads `DB_URL` only; unset, Dev Services start a database |
 | `OIDC_AUTH_SERVER_URL` / `MCP_TOKEN_AUDIENCE` | Keycloak realm + MCP audience |
 
@@ -112,18 +117,20 @@ mvn verify               # tests, Checkstyle and the format check (google-java-f
 mvn spotless:apply       # format; verify only checks
 ```
 
-The service reads the Dinero credentials (`DINERO_*`) from its environment, as the
-[Configuration](#configuration) table lists. Start `mvn quarkus:dev` with them in its environment;
-the installation's credential helper or a local env file can provide them. The write ledger needs a
-Postgres (Quarkus Dev Services starts one automatically when Docker is available).
+The service reads the Dinero credentials (`DINERO_*`) and the e-conomic tokens (`ECONOMIC_*`)
+from its environment, as the [Configuration](#configuration) table lists. Start
+`mvn quarkus:dev` with them in its environment; the installation's credential helper or a local
+env file can provide them. The write ledger needs a Postgres (Quarkus Dev Services starts one
+automatically when Docker is available).
 
 ## Guardrails
 
 Read-only reads (GET/HEAD), named write allowlist (no generic write), idempotency key on every
 write, `expectedTotal` guard on voucher creation and before booking (creation reads the draft back
 and deletes it + 409s on mismatch, so a silent-wrong-value draft is never stranded), durable audit
-ledger, host-pinned upstream, response size cap, rate limit below the vendor's 60 req/min, and
-server-side credential injection (tokens never reach the client).
+ledger, host-pinned upstream, response size cap, a rate limit per vendor (below Dinero's 60
+req/min; 30 req/min for e-conomic, our own conservative cap), and server-side credential injection
+(tokens never reach the client).
 
 A write whose outcome at the vendor is unknown -- a 5xx, a 2xx whose answer cannot be read, a
 connection lost after sending, a created draft that cannot be read back or removed -- is never
@@ -137,12 +144,14 @@ may repeat. An upload's idempotency key binds its bytes and its claimed name and
 `DineroRateLimiter` is one shared in-JVM sliding-window limit (55 calls in any 60 seconds) covering **both** the
 read proxy and the writer, sized against Dinero's 60 req/min personal-integration cap. It holds no
 shared state, so the cap is **per replica**: running two pods means 110 req/min and Dinero starts
-returning 429 under load. Nothing detects this at deploy time.
+returning 429 under load. Nothing detects this at deploy time. The e-conomic read proxy has its
+own in-JVM limit (30 calls in any 60 seconds), which doubles the same way.
 
-So `replicas` stays **1** and there is **no HPA**. Scaling out requires moving the limiter to
+So `replicas` stays **1** and there is **no HPA**. Scaling out requires moving both limiters to
 shared state (Redis, or the existing in-namespace Postgres) first. For reference, the busiest
-session to date (2026-08-02, a full expense backlog) peaked at ~18 tool calls -- roughly 25-30
-vendor requests, since creation and booking each make two -- in a 60s window, about half the cap.
+Dinero session to date (2026-08-02, a full expense backlog) peaked at ~18 tool calls -- roughly
+25-30 vendor requests, since creation and booking each make two -- in a 60s window, about half the
+cap.
 Headroom is not the constraint; correctness of the cap is.
 
 ## Live verification
