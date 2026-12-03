@@ -97,7 +97,8 @@ class EconomicProxyClientTest {
    */
   @Test
   void keepsBothTokensOutOfTheLog() {
-    wireMock.stubFor(get(urlEqualTo("/accounts")).willReturn(okJson("{}")));
+    wireMock.stubFor(
+        get(urlEqualTo("/accounts?skippages=0&pagesize=100")).willReturn(okJson("{}")));
     wireMock.stubFor(get(urlEqualTo("/entries")).willReturn(ok("x".repeat(2048))));
     EconomicProxyClient client = configured();
 
@@ -124,7 +125,7 @@ class EconomicProxyClientTest {
     root.setLevel(Level.ALL);
     try {
       Logger.getLogger(EconomicProxyClientTest.class.getName()).info("capture-check");
-      client.forward("GET", "accounts", "skippages=0&pagesize=100");
+      assertEquals(200, client.forward("GET", "accounts", "skippages=0&pagesize=100").status());
       assertEquals(502, statusOf(() -> client.forward("GET", "entries", null)));
       assertEquals(400, statusOf(() -> client.forward("GET", "http://evil.example/x", null)));
     } finally {
@@ -132,6 +133,11 @@ class EconomicProxyClientTest {
       root.setLevel(before);
     }
 
+    wireMock.verify(
+        1,
+        getRequestedFor(urlEqualTo("/accounts?skippages=0&pagesize=100"))
+            .withHeader("X-AppSecretToken", equalTo(APP_SECRET))
+            .withHeader("X-AgreementGrantToken", equalTo(AGREEMENT_GRANT)));
     assertTrue(
         lines.stream().anyMatch(l -> l.contains("capture-check")), "the capture saw no record");
     for (String line : lines) {
@@ -166,6 +172,35 @@ class EconomicProxyClientTest {
     assertEquals(400, statusOf(() -> client.buildTarget("\\\\evil.example\\x", null)));
     assertEquals(400, statusOf(() -> client.buildTarget("../../secret", null)));
     assertEquals(400, statusOf(() -> client.buildTarget("accounts/{year}", null)));
+  }
+
+  /**
+   * An escaped dot or slash decodes to a {@code ..} or {@code .} segment upstream; it is refused
+   * before any request leaves, like the plain form.
+   */
+  @Test
+  void rejectsAnEncodedTraversalBeforeAnyRequest() {
+    EconomicProxyClient client = configured();
+
+    for (String path :
+        List.of(
+            "accounts/%2e%2e/self",
+            "accounts/.%2e/self",
+            "accounts/%2E%2E/self",
+            "%2e%2e/self",
+            "accounts%2f..%2fself",
+            "accounts/%2e/self",
+            "accounts/%5c..%5cself")) {
+      assertEquals(400, statusOf(() -> client.forward("GET", path, null)), path);
+    }
+    wireMock.verify(0, anyRequestedFor(anyUrl()));
+  }
+
+  @Test
+  void acceptsADotInsideASegment() {
+    wireMock.stubFor(get(urlEqualTo("/accounts/1.5")).willReturn(okJson("{}")));
+
+    assertEquals(200, configured().forward("GET", "accounts/1.5", null).status());
   }
 
   @Test

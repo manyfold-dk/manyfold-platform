@@ -100,7 +100,9 @@ public class EconomicProxyClient implements VendorProxy {
 
   /**
    * Append the client-supplied path to the fixed base URL. The client may supply only a path, never
-   * a scheme or an authority, so the upstream host cannot change.
+   * a scheme or an authority, so the upstream host cannot change. The traversal check runs on the
+   * raw path and again on the decoded one, so an escaped dot or slash ({@code %2e}, {@code %2f})
+   * cannot smuggle a {@code ..} segment past it.
    */
   URI buildTarget(String rawPath, String rawQuery) {
     String path = rawPath == null ? "" : rawPath;
@@ -125,6 +127,15 @@ public class EconomicProxyClient implements VendorProxy {
     }
     if (target.getHost() == null || !target.getHost().equalsIgnoreCase(pinnedHost)) {
       throw new WebApplicationException("upstream host not allowed", 400);
+    }
+    String decoded = target.getPath();
+    if (decoded == null || decoded.contains("\\")) {
+      throw new WebApplicationException("invalid upstream path", 400);
+    }
+    for (String segment : decoded.split("/", -1)) {
+      if (".".equals(segment) || "..".equals(segment)) {
+        throw new WebApplicationException("invalid upstream path", 400);
+      }
     }
     return target;
   }

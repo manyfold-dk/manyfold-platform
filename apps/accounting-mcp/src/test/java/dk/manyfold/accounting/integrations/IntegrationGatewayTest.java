@@ -103,12 +103,17 @@ class IntegrationGatewayTest {
   }
 
   /**
-   * The test profile sets no e-conomic tokens: a registered vendor answers the inert 503, an
-   * unregistered one would answer 404.
+   * A registered vendor answers the inert 503 of its proxy; an unregistered one would answer 404.
+   * The proxy is a blank-token instance pinned at localhost, so the test never depends on the
+   * environment it runs in and can never reach the live API.
    */
   @Test
   @TestSecurity(user = "reader", roles = "integration-reader")
   void economicIsARegisteredVendor() {
+    EconomicProxyClient inert =
+        EconomicTestConfig.client(
+            EconomicTestConfig.of("http://localhost:8091", null, null, 1024, 1000));
+    QuarkusMock.installMockForType(inert, EconomicProxyClient.class);
     for (String method : List.of("GET", "HEAD")) {
       WebApplicationException e =
           assertThrows(
