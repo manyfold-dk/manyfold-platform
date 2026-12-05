@@ -38,7 +38,7 @@
          and the named Dinero write tools at /mcp, delegating to the in-process IntegrationGateway that
          also backs the REST passthrough. Quarkiverse extension, not in the quarkus-bom, so the version
          is pinned here (Renovate-managed via the shared preset). -->
-    <dependency><groupId>io.quarkiverse.mcp</groupId><artifactId>quarkus-mcp-server-http</artifactId><version>1.13.1</version></dependency>
+    <dependency><groupId>io.quarkiverse.mcp</groupId><artifactId>quarkus-mcp-server-http</artifactId><version>1.13.2</version></dependency>
 
     <dependency><groupId>io.quarkus</groupId><artifactId>quarkus-junit</artifactId><scope>test</scope></dependency>
     <dependency><groupId>io.rest-assured</groupId><artifactId>rest-assured</artifactId><scope>test</scope></dependency>
@@ -46,7 +46,7 @@
     <dependency><groupId>io.quarkus</groupId><artifactId>quarkus-test-security-oidc</artifactId><scope>test</scope></dependency>
     <dependency><groupId>org.wiremock</groupId><artifactId>wiremock-standalone</artifactId><scope>test</scope></dependency>
     <!-- McpAssured test client (McpStreamableTestClient) for the MCP protocol + tool-surface ITs. -->
-    <dependency><groupId>io.quarkiverse.mcp</groupId><artifactId>quarkus-mcp-server-test</artifactId><version>1.13.1</version><scope>test</scope></dependency>
+    <dependency><groupId>io.quarkiverse.mcp</groupId><artifactId>quarkus-mcp-server-test</artifactId><version>1.13.2</version><scope>test</scope></dependency>
   </dependencies>
 
   <build><plugins>
@@ -57,7 +57,7 @@
     </plugin>
     <plugin>
       <groupId>org.apache.maven.plugins</groupId><artifactId>maven-surefire-plugin</artifactId>
-      <version>3.5.6</version>
+      <version>3.6.1</version>
       <configuration>
         <includes><include>**/*IT.java</include><include>**/*Test.java</include></includes>
       </configuration>
