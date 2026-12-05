@@ -89,26 +89,26 @@ RUN ARCH="${TARGETARCH:-$(dpkg --print-architecture)}" && \
 RUN curl -fsSL https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 | bash
 
 # Install kustomize (an installation's render harness and the CI render run the standalone binary)
-ARG KUSTOMIZE_VERSION=5.8.1
+ARG KUSTOMIZE_VERSION=5.8.3
 RUN ARCH="${TARGETARCH:-$(dpkg --print-architecture)}" && \
     curl -fsSL "https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize%2Fv${KUSTOMIZE_VERSION}/kustomize_v${KUSTOMIZE_VERSION}_linux_${ARCH}.tar.gz" -o /tmp/kustomize.tar.gz && \
     tar -xzf /tmp/kustomize.tar.gz -C /usr/local/bin kustomize && \
     rm /tmp/kustomize.tar.gz
 
 # Install ArgoCD CLI
-ARG ARGOCD_VERSION=3.4.2
+ARG ARGOCD_VERSION=3.6.4
 RUN ARCH="${TARGETARCH:-$(dpkg --print-architecture)}" && \
     curl -fsSL "https://github.com/argoproj/argo-cd/releases/download/v${ARGOCD_VERSION}/argocd-linux-${ARCH}" -o /usr/local/bin/argocd && \
     chmod +x /usr/local/bin/argocd
 
 # Install SOPS (Secrets OPerationS) for encrypted secrets management
-ARG SOPS_VERSION=3.13.1
+ARG SOPS_VERSION=3.13.3
 RUN ARCH="${TARGETARCH:-$(dpkg --print-architecture)}" && \
     curl -fsSL "https://github.com/getsops/sops/releases/download/v${SOPS_VERSION}/sops-v${SOPS_VERSION}.linux.${ARCH}" -o /usr/local/bin/sops && \
     chmod +x /usr/local/bin/sops
 
 # Install age encryption tool (used with SOPS)
-ARG AGE_VERSION=1.3.1
+ARG AGE_VERSION=1.4.0
 RUN ARCH="${TARGETARCH:-$(dpkg --print-architecture)}" && \
     curl -fsSL "https://github.com/FiloSottile/age/releases/download/v${AGE_VERSION}/age-v${AGE_VERSION}-linux-${ARCH}.tar.gz" -o /tmp/age.tar.gz && \
     tar -xzf /tmp/age.tar.gz -C /tmp && \
