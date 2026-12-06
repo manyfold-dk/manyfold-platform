@@ -38,11 +38,10 @@ class IntegrationWriteExecutorTest {
 
   private static IntegrationWrite row(String key) {
     return QuarkusTransaction.requiringNew()
-        .call(
-            () ->
-                IntegrationWrite.<IntegrationWrite>find(
-                        "vendor=?1 and operation=?2 and idempotencyKey=?3", VENDOR, OP, key)
-                    .firstResult());
+        .call(() ->
+            IntegrationWrite.<IntegrationWrite>find(
+                    "vendor=?1 and operation=?2 and idempotencyKey=?3", VENDOR, OP, key)
+                .firstResult());
   }
 
   private WriteOutcome write(String key, String hash, IntegrationWriteExecutor.WriteAction action) {
@@ -291,19 +290,18 @@ class IntegrationWriteExecutorTest {
   void aPendingRowNobodyFinishedIsTreatedAsAnUnknownOutcome() {
     String key = freshKey();
     QuarkusTransaction.requiringNew()
-        .run(
-            () -> {
-              IntegrationWrite r = new IntegrationWrite();
-              r.vendor = VENDOR;
-              r.operation = OP;
-              r.idempotencyKey = key;
-              r.requestHash = "h1";
-              r.actor = "agent";
-              r.status = IntegrationWriteStatus.PENDING;
-              r.createdAt = java.time.Instant.now().minusSeconds(3600);
-              r.updatedAt = r.createdAt;
-              r.persist();
-            });
+        .run(() -> {
+          IntegrationWrite r = new IntegrationWrite();
+          r.vendor = VENDOR;
+          r.operation = OP;
+          r.idempotencyKey = key;
+          r.requestHash = "h1";
+          r.actor = "agent";
+          r.status = IntegrationWriteStatus.PENDING;
+          r.createdAt = java.time.Instant.now().minusSeconds(3600);
+          r.updatedAt = r.createdAt;
+          r.persist();
+        });
 
     GuardrailException retry =
         assertThrows(

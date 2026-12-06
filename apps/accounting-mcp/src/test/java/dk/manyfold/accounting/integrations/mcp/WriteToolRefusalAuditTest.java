@@ -75,14 +75,9 @@ class WriteToolRefusalAuditTest {
   void anAuditFailureDoesNotEscapeTheObserver() {
     WriteToolRefusalAudit failing = new WriteToolRefusalAudit(CapturingAudit.failing());
 
-    assertDoesNotThrow(
-        () ->
-            failing.onAuthorizationFailure(
-                event(
-                    caller("outsider"),
-                    new ForbiddenException(),
-                    TOOL_CLASS,
-                    "dineroBookInvoice")));
+    assertDoesNotThrow(() ->
+        failing.onAuthorizationFailure(
+            event(caller("outsider"), new ForbiddenException(), TOOL_CLASS, "dineroBookInvoice")));
   }
 
   @Test

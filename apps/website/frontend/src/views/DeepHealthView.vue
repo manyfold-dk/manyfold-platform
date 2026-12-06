@@ -229,8 +229,7 @@ onBeforeUnmount(() => {
               :key="key"
               class="text-sm text-slate-600"
             >
-              <span class="font-semibold text-slate-900">{{ key }}</span
-              >:
+              <span class="font-semibold text-slate-900">{{ key }}</span>:
               {{ value }}
             </p>
           </div>
@@ -244,8 +243,7 @@ onBeforeUnmount(() => {
               :key="key"
               class="text-sm text-slate-600"
             >
-              <span class="font-semibold text-slate-900">{{ key }}</span
-              >:
+              <span class="font-semibold text-slate-900">{{ key }}</span>:
               {{ value }}
             </p>
             <p

@@ -169,12 +169,11 @@ class WriteToolRefusalAuditIT {
           .when()
           .toolsCall(TOOL)
           .withArguments(arguments())
-          .withErrorAssert(
-              error -> {
-                assertEquals(-32001, error.code(), error.message());
-                assertTrue(error.message().contains(exception), error.message());
-                assertFalse(error.message().contains("audit unavailable"), error.message());
-              })
+          .withErrorAssert(error -> {
+            assertEquals(-32001, error.code(), error.message());
+            assertTrue(error.message().contains(exception), error.message());
+            assertFalse(error.message().contains("audit unavailable"), error.message());
+          })
           .send()
           .thenAssertResults();
     }
