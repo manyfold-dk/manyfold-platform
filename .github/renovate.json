@@ -95,6 +95,13 @@
       "automerge": false
     },
     {
+      "description": "The synthetic runner's image carries the browsers of one Playwright version and skips the browser download (apps/synthetic/Dockerfile), and no enabled manager moves that image. A Playwright update alone would leave the runner without browsers, so Playwright for the synthetic application waits until the image moves with it.",
+      "matchManagers": ["npm"],
+      "matchFileNames": ["apps/synthetic/package.json"],
+      "matchPackageNames": ["@playwright/test"],
+      "enabled": false
+    },
+    {
       "description": "Group devcontainer tool updates",
       "matchFileNames": [".devcontainer/**"],
       "groupName": "Dev Tooling",

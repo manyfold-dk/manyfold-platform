@@ -7,7 +7,7 @@ exact version	*	build/parent/pom.xml
 exact version	*	build/lint/pmd-ruleset.xml
 exact version	*	build/lint/spotbugs-exclude.xml
 # a plugin version with four parts reads as an address
-IPv4 address	4.10.3.0	build/parent/pom.xml
+IPv4 address	4.10.5.0	build/parent/pom.xml
 # this file names the values it allows
 IPv4 address	*	.publish-allow.tsv
 exact version	*	.publish-allow.tsv

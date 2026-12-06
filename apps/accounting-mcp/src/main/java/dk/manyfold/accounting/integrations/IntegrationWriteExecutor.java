@@ -237,10 +237,9 @@ public class IntegrationWriteExecutor {
       String note = bound(UNKNOWN_NOTE + unknown.getMessage());
       try {
         QuarkusTransaction.requiringNew()
-            .run(
-                () ->
-                    finalizeRow(
-                        rowId, IntegrationWriteStatus.PENDING, unknown.vendorStatus(), null, note));
+            .run(() ->
+                finalizeRow(
+                    rowId, IntegrationWriteStatus.PENDING, unknown.vendorStatus(), null, note));
       } catch (RuntimeException ledgerFailure) {
         unknown.addSuppressed(ledgerFailure); // the row is PENDING either way
       }
@@ -265,14 +264,9 @@ public class IntegrationWriteExecutor {
     // a 500 telling the caller to reconcile with the vendor rather than retry.
     try {
       QuarkusTransaction.requiringNew()
-          .run(
-              () ->
-                  finalizeRow(
-                      rowId,
-                      IntegrationWriteStatus.SUCCESS,
-                      res.vendorStatus(),
-                      res.vendorId(),
-                      null));
+          .run(() ->
+              finalizeRow(
+                  rowId, IntegrationWriteStatus.SUCCESS, res.vendorStatus(), res.vendorId(), null));
     } catch (RuntimeException finalizeEx) {
       audit.recordWrite(
           vendor, actor, operation, key, res.vendorStatus(), res.vendorId(), false, millis(start));

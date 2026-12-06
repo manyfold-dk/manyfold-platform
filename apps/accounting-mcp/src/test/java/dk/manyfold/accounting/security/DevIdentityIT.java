@@ -57,12 +57,11 @@ class DevIdentityIT {
                   "body",
                   "{\"Lines\":[{\"Amount\":100.00,\"AccountNumber\":1000,"
                       + "\"BalancingAccountNumber\":5820}]}"))
-          .withAssert(
-              response -> {
-                assertTrue(response.isError());
-                String text = response.firstContent().asText().text();
-                assertTrue(text.contains("expectedTotal 200.00 does not match"), text);
-              })
+          .withAssert(response -> {
+            assertTrue(response.isError());
+            String text = response.firstContent().asText().text();
+            assertTrue(text.contains("expectedTotal 200.00 does not match"), text);
+          })
           .send()
           .thenAssertResults();
     }

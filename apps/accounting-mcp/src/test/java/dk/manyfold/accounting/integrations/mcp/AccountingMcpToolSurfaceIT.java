@@ -55,28 +55,25 @@ class AccountingMcpToolSurfaceIT {
     try (McpStreamableTestClient client = McpAssured.newConnectedStreamableClient()) {
       client
           .when()
-          .toolsList(
-              page -> {
-                assertNotNull(page.findByName("integration_get")); // read tool present
-                for (String name : EXPECTED_WRITE_TOOLS) {
-                  assertNotNull(page.findByName(name), "missing allowlisted write tool: " + name);
-                }
-                // No generic write passthrough ever leaks to the agent.
-                assertTrue(
-                    page.tools().stream().noneMatch(t -> "integration_write".equals(t.name())));
-                assertTrue(
-                    page.tools().stream().noneMatch(t -> "integration_post".equals(t.name())));
-                // EXACTLY seven write tools -- every tool except integration_get is a write tool.
-                long writeToolCount =
-                    page.tools().stream().filter(t -> !"integration_get".equals(t.name())).count();
-                assertEquals(
-                    7L,
-                    writeToolCount,
-                    "MCP surface must expose EXACTLY 7 write tools; got "
-                        + writeToolCount
-                        + " -- add the new tool to EXPECTED_WRITE_TOOLS or remove it from the"
-                        + " surface");
-              })
+          .toolsList(page -> {
+            assertNotNull(page.findByName("integration_get")); // read tool present
+            for (String name : EXPECTED_WRITE_TOOLS) {
+              assertNotNull(page.findByName(name), "missing allowlisted write tool: " + name);
+            }
+            // No generic write passthrough ever leaks to the agent.
+            assertTrue(page.tools().stream().noneMatch(t -> "integration_write".equals(t.name())));
+            assertTrue(page.tools().stream().noneMatch(t -> "integration_post".equals(t.name())));
+            // EXACTLY seven write tools -- every tool except integration_get is a write tool.
+            long writeToolCount =
+                page.tools().stream().filter(t -> !"integration_get".equals(t.name())).count();
+            assertEquals(
+                7L,
+                writeToolCount,
+                "MCP surface must expose EXACTLY 7 write tools; got "
+                    + writeToolCount
+                    + " -- add the new tool to EXPECTED_WRITE_TOOLS or remove it from the"
+                    + " surface");
+          })
           .thenAssertResults();
     }
   }
@@ -91,27 +88,26 @@ class AccountingMcpToolSurfaceIT {
     try (McpStreamableTestClient client = McpAssured.newConnectedStreamableClient()) {
       client
           .when()
-          .toolsList(
-              page -> {
-                McpAssured.ToolInfo read = page.findByName("integration_get");
-                assertNotNull(read);
-                String description = read.description();
-                assertTrue(description.contains("\"dinero\""), "must name the dinero key");
-                assertTrue(description.contains("\"economic\""), "must name the economic key");
-                assertTrue(description.contains("v1/{organizationId}/accountingyears"));
-                for (String path :
-                    java.util.List.of(
-                        "accounting-years",
-                        "accounting-years/{year}/periods",
-                        "accounting-years/{year}/entries",
-                        "accounts",
-                        "journals/{journalNumber}/entries")) {
-                  assertTrue(
-                      description.contains("\"" + path + "\""), "must give e-conomic path " + path);
-                }
-                assertTrue(read.annotations().orElseThrow().readOnlyHint(), "readOnlyHint");
-                assertFalse(read.annotations().orElseThrow().destructiveHint(), "destructiveHint");
-              })
+          .toolsList(page -> {
+            McpAssured.ToolInfo read = page.findByName("integration_get");
+            assertNotNull(read);
+            String description = read.description();
+            assertTrue(description.contains("\"dinero\""), "must name the dinero key");
+            assertTrue(description.contains("\"economic\""), "must name the economic key");
+            assertTrue(description.contains("v1/{organizationId}/accountingyears"));
+            for (String path :
+                java.util.List.of(
+                    "accounting-years",
+                    "accounting-years/{year}/periods",
+                    "accounting-years/{year}/entries",
+                    "accounts",
+                    "journals/{journalNumber}/entries")) {
+              assertTrue(
+                  description.contains("\"" + path + "\""), "must give e-conomic path " + path);
+            }
+            assertTrue(read.annotations().orElseThrow().readOnlyHint(), "readOnlyHint");
+            assertFalse(read.annotations().orElseThrow().destructiveHint(), "destructiveHint");
+          })
           .thenAssertResults();
     }
   }
@@ -307,11 +303,10 @@ class AccountingMcpToolSurfaceIT {
                   "200.00",
                   "body",
                   "{\"Lines\":[{\"Amount\":100.00}]}"))
-          .withErrorAssert(
-              error -> {
-                assertEquals(-32001, error.code());
-                assertTrue(error.message().contains("UnauthorizedException"), error.message());
-              })
+          .withErrorAssert(error -> {
+            assertEquals(-32001, error.code());
+            assertTrue(error.message().contains("UnauthorizedException"), error.message());
+          })
           .send()
           .thenAssertResults();
     }

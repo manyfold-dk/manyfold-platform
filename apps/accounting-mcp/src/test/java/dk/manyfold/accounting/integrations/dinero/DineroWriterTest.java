@@ -123,13 +123,12 @@ class DineroWriterTest {
   void uploadRejectsUnsupportedMagicBytesBeforePosting() {
     assertEquals(
         400,
-        statusOf(
-            () ->
-                configured()
-                    .uploadFile(
-                        "not-a-receipt".getBytes(StandardCharsets.UTF_8),
-                        "receipt.pdf",
-                        "application/pdf")));
+        statusOf(() ->
+            configured()
+                .uploadFile(
+                    "not-a-receipt".getBytes(StandardCharsets.UTF_8),
+                    "receipt.pdf",
+                    "application/pdf")));
   }
 
   @Test
@@ -149,10 +148,9 @@ class DineroWriterTest {
   void uploadStrictlyRejectsContentTypeParameters() {
     assertEquals(
         400,
-        statusOf(
-            () ->
-                DineroWriter.validateClaimedContentType(
-                    "application/pdf; charset=UTF-8", "application/pdf")));
+        statusOf(() ->
+            DineroWriter.validateClaimedContentType(
+                "application/pdf; charset=UTF-8", "application/pdf")));
   }
 
   @Test
@@ -170,13 +168,12 @@ class DineroWriterTest {
   void uploadRejectsPathLikeFileNameBeforePosting() {
     assertEquals(
         400,
-        statusOf(
-            () ->
-                configured()
-                    .uploadFile(
-                        "%PDF-1.7".getBytes(StandardCharsets.US_ASCII),
-                        "../receipt.pdf",
-                        "application/pdf")));
+        statusOf(() ->
+            configured()
+                .uploadFile(
+                    "%PDF-1.7".getBytes(StandardCharsets.US_ASCII),
+                    "../receipt.pdf",
+                    "application/pdf")));
   }
 
   @Test
@@ -277,11 +274,10 @@ class DineroWriterTest {
 
     assertEquals(
         409,
-        statusOf(
-            () ->
-                stubbedWriter()
-                    .createPurchaseVoucher(
-                        json("{\"PurchaseType\":\"credit\"}"), new BigDecimal("15.24"))));
+        statusOf(() ->
+            stubbedWriter()
+                .createPurchaseVoucher(
+                    json("{\"PurchaseType\":\"credit\"}"), new BigDecimal("15.24"))));
     // Dinero's voucher DELETE demands the entity Timestamp in the body (an empty-body DELETE is
     // rejected 400), so the guard must send the read-back draft's Timestamp.
     wireMock.verify(
@@ -322,10 +318,9 @@ class DineroWriterTest {
 
     assertEquals(
         409,
-        statusOf(
-            () ->
-                configured()
-                    .registerPurchasePayment("voucher-guid-123", body, new BigDecimal("749.00"))));
+        statusOf(() ->
+            configured()
+                .registerPurchasePayment("voucher-guid-123", body, new BigDecimal("749.00"))));
   }
 
   @Test
@@ -379,12 +374,11 @@ class DineroWriterTest {
   void cashPurchaseWithPaymentDateIsRejectedBeforeCallingDinero() {
     assertEquals(
         400,
-        statusOf(
-            () ->
-                stubbedWriter()
-                    .createPurchaseVoucher(
-                        json("{\"PurchaseType\":\"cash\",\"PaymentDate\":\"2026-02-06\"}"),
-                        new BigDecimal("136.00"))));
+        statusOf(() ->
+            stubbedWriter()
+                .createPurchaseVoucher(
+                    json("{\"PurchaseType\":\"cash\",\"PaymentDate\":\"2026-02-06\"}"),
+                    new BigDecimal("136.00"))));
     wireMock.verify(0, postRequestedFor(urlEqualTo("/v1.2/" + ORG + "/vouchers/purchase")));
   }
 
@@ -392,12 +386,11 @@ class DineroWriterTest {
   void cashPurchaseWithCurrencyKeyIsRejectedBeforeCallingDinero() {
     assertEquals(
         400,
-        statusOf(
-            () ->
-                stubbedWriter()
-                    .createPurchaseVoucher(
-                        json("{\"PurchaseType\":\"cash\",\"CurrencyKey\":\"EUR\"}"),
-                        new BigDecimal("136.00"))));
+        statusOf(() ->
+            stubbedWriter()
+                .createPurchaseVoucher(
+                    json("{\"PurchaseType\":\"cash\",\"CurrencyKey\":\"EUR\"}"),
+                    new BigDecimal("136.00"))));
     wireMock.verify(0, postRequestedFor(urlEqualTo("/v1.2/" + ORG + "/vouchers/purchase")));
   }
 
