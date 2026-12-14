@@ -121,8 +121,9 @@
   "containerUser": "vscode",
   "updateRemoteUserUID": true,
 
-  // Use 'postCreateCommand' to run commands after the container is created
-  "postCreateCommand": "bash -c 'set -a && { [ ! -f /workspace/.env ] || source /workspace/.env; } && set +a && /workspace/.devcontainer/setup-git-credentials.sh && /workspace/.devcontainer/setup-worktree-paths.sh && echo \"\" && echo \"=== Development Environment ===\" && java -version && echo \"\" && mvn --version && echo \"\" && echo \"Node:\" $(node --version) && echo \"pnpm:\" $(pnpm --version) && echo \"Quarkus CLI:\" $(quarkus version 2>&1 | head -1) && echo \"Claude:\" $(claude --version) && echo \"kubectl:\" $(kubectl version --client --short 2>/dev/null || echo \"installed\") && echo \"\" && echo \"✅ Development environment ready!\"'",
+  // Use 'postCreateCommand' to run commands after the container is created. It reads no
+  // environment file, so no credential from one reaches the container.
+  "postCreateCommand": "bash -c '/workspace/.devcontainer/setup-git-credentials.sh && /workspace/.devcontainer/setup-worktree-paths.sh && echo \"\" && echo \"=== Development Environment ===\" && java -version && echo \"\" && mvn --version && echo \"\" && echo \"Node:\" $(node --version) && echo \"pnpm:\" $(pnpm --version) && echo \"Quarkus CLI:\" $(quarkus version 2>&1 | head -1) && echo \"Claude:\" $(claude --version) && echo \"kubectl:\" $(kubectl version --client --short 2>/dev/null || echo \"installed\") && echo \"\" && echo \"✅ Development environment ready!\"'",
 
   // Set environment variables
   "remoteEnv": {

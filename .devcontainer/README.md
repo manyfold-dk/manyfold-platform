@@ -53,25 +53,27 @@ Fully containerized development environment for the Manyfold Platform. All tools
 
 ## Git Credentials
 
-The devcontainer automatically configures git credentials from your `.env` file.
+The devcontainer holds no credential. No environment file is read into it, and no GitHub
+token is stored in it.
 
-**Setup:**
-1. Ensure `GITHUB_PERSONAL_ACCESS_TOKEN` is set in `/workspace/.env`
-2. The devcontainer will auto-configure git on startup
-3. Git push/pull to private repositories will work without prompting for credentials
+- **From the environment file**, `./scripts/dev-shell.sh` passes only `LOCAL_WORKSPACE_FOLDER`,
+  `TERM_PROGRAM`, `QUARKUS_HTTP_HOST` and `GITHUB_USERNAME`. Every other line stays on the host.
+  The VS Code configuration reads no environment file.
+- **Shells** in the container load no environment file: neither the start command, the
+  post-create command nor the shell profile sources `/workspace/.env`.
+- **Git:** fetching a public repository works inside the container. Run `git push`, and a `gh`
+  command that needs a login, on the host.
+- **An older container** may still hold the token that an earlier setup stored in
+  `~/.git-credentials/github`. `setup-git-credentials.sh` removes that file and its credential
+  helper setting at the next start.
 
-**What happens:**
-- On container startup, `.env` is sourced
-- Git credential helper is configured to use the token
-- All git operations to GitHub authenticate automatically
+The VS Code Dev Containers extension can forward the host's own Git credential helper and SSH
+agent into the container, independently of this configuration. Whether it does is a setting of
+the editor on the host, not of this repository.
 
-**Manual configuration** (if needed):
 ```bash
-# Check current git credentials
-git config --global credential.helper
-
-# Reconfigure manually
-/workspace/.devcontainer/setup-git-credentials.sh
+# Check that no credential helper is configured in the container
+git config --global --get-all credential.helper
 ```
 
 ## Verify Installation
@@ -214,6 +216,7 @@ git config --global --add safe.directory /workspace
 ├── Dockerfile           # Container image definition
 ├── devcontainer.json    # VS Code Dev Container config
 ├── dotfiles/            # Shell configuration (zshrc, p10k)
+├── tests/               # The no-credential canary test
 ├── README.md            # This file
 └── QUICK-START.md       # Quick reference
 ```

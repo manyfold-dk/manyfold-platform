@@ -15,9 +15,11 @@
 #   ./scripts/dev-shell.sh --help           # Show full help
 #   ./scripts/dev-shell.sh --env-file <path> [OPTION]  # Read environment values from <path>
 #
-# Environment values: the script reads the main checkout's .env by explicit path, also
-# when it starts from a Git worktree, which holds no environment file. --env-file names
-# another file.
+# Environment values: the container gets no credential. From the main checkout's .env, read
+# by explicit path also when the script starts from a Git worktree, the container gets only
+# the names in ENV_FILE_NAMES below; every other line stays on the host. --env-file names
+# another file. The container gets no GitHub token either: git push, and a gh command that
+# needs a login, run on the host.
 
 set -e
 
@@ -36,6 +38,10 @@ ENV_FILE_EXPLICIT=false
 # The private file for docker run --env-file, which load_env_vars creates. Set empty here so
 # that an ENV_TMP in the caller's environment never stands in for it.
 ENV_TMP=""
+# The only names that the container gets from the environment file: a path, a terminal name,
+# a listen address and a user name. Every other line of the file stays on the host, so no
+# credential reaches the container or a shell in it. A credential never goes on this list.
+ENV_FILE_NAMES=(LOCAL_WORKSPACE_FOLDER TERM_PROGRAM QUARKUS_HTTP_HOST GITHUB_USERNAME)
 
 # Colors for output
 RED='\033[0;31m'
@@ -110,11 +116,16 @@ EXAMPLES:
     ./scripts/dev-shell.sh --env-file /path/to/main-checkout/.env.local
 
 ENVIRONMENT FILE:
-    The container gets the NAME=value lines of one environment file as environment
-    variables. The default is the main checkout's .env: a Git worktree holds no
-    environment file, so the script resolves the main checkout from the common git dir
-    and reads its file by explicit path. --env-file names another file. Without the file
-    the container starts without these values.
+    The container gets no credential. From one environment file it gets only
+    ${ENV_FILE_NAMES[*]};
+    every other line of the file stays on the host. The default file is the main
+    checkout's .env: a Git worktree holds no environment file, so the script resolves the
+    main checkout from the common git dir and reads its file by explicit path. --env-file
+    names another file. Without the file the container starts without these values.
+
+GIT:
+    The container gets no GitHub token. Fetching a public repository works inside it.
+    Run git push, and a gh command that needs a login, on the host.
 
 PORTS:
     The following ports are automatically forwarded:
@@ -139,11 +150,13 @@ EOF
 }
 
 # Set ENV_VARS, the environment options of both docker run calls: LOCAL_WORKSPACE_FOLDER,
-# TERM_PROGRAM when it is set, and then the NAME=value lines of ENV_FILE, which override the
-# two before them. With an environment file, all of them go into a private file for docker
-# run --env-file, so that no value of ENV_FILE reaches the docker CLI's argv, where ps shows
-# it; ENV_VARS then holds only "--env-file <file>". The file is mode 0600 and goes when the
-# script exits; on the interactive paths it stays until the session ends.
+# TERM_PROGRAM when it is set, and then the NAME=value lines of ENV_FILE whose name is in
+# ENV_FILE_NAMES, which override the two before them. Every other line of ENV_FILE is skipped
+# without a word about its name or value, and only their count is printed. With an
+# environment file, the passed entries go into a private file for docker run --env-file, so
+# that no value reaches the docker CLI's argv, where ps shows it; ENV_VARS then holds only
+# "--env-file <file>". The file is mode 0600 and goes when the script exits; on the
+# interactive paths it stays until the session ends.
 #
 # Line rules: comments and blank lines are skipped. A byte-order mark on the first line, a
 # trailing CR (a CRLF file) and leading whitespace are dropped, and a last line without a
@@ -153,6 +166,14 @@ EOF
 # skipped with a warning that names its line number, never its value: a line that is not
 # valid UTF-8, a name that is empty, holds whitespace or starts with anything but a printable
 # ASCII character, and a NAME=value line longer than the 65535 bytes that docker run reads.
+env_file_name_passes() {
+    local name
+    for name in "${ENV_FILE_NAMES[@]}"; do
+        [ "$1" = "$name" ] && return 0
+    done
+    return 1
+}
+
 load_env_vars() {
     # Byte semantics: the patterns below match bytes, and ${#entry} counts bytes.
     local LC_ALL=C
@@ -175,7 +196,7 @@ load_env_vars() {
         return 0
     fi
 
-    print_info "Loading environment variables from $ENV_FILE"
+    print_info "Reading $ENV_FILE; the container gets only ${ENV_FILE_NAMES[*]}"
     if [ -z "$ENV_TMP" ]; then
         ENV_TMP="$(umask 077 && mktemp "${TMPDIR:-/tmp}/dev-shell-env.XXXXXX")"
         trap 'rm -f -- "$ENV_TMP"' EXIT
@@ -183,7 +204,7 @@ load_env_vars() {
     # The defaults come first: docker run gives a repeated name its last value.
     printf '%s\n' "${defaults[@]}" > "$ENV_TMP"
 
-    local line key value entry lineno=0
+    local line key value entry lineno=0 kept=0
     local utf8_re=$'^([^\x80-\xff]|[\xc2-\xdf][\x80-\xbf]|\xe0[\xa0-\xbf][\x80-\xbf]|[\xe1-\xec\xee\xef][\x80-\xbf][\x80-\xbf]|\xed[\x80-\x9f][\x80-\xbf]|\xf0[\x90-\xbf][\x80-\xbf][\x80-\xbf]|[\xf1-\xf3][\x80-\xbf][\x80-\xbf][\x80-\xbf]|\xf4[\x80-\x8f][\x80-\xbf][\x80-\xbf])*$'
     local name_re='^[[:graph:]][^[:space:]]*$'
     while IFS= read -r line || [ -n "$line" ]; do
@@ -199,6 +220,10 @@ load_env_vars() {
             continue
         fi
         key="${line%%=*}"
+        if ! env_file_name_passes "$key"; then
+            kept=$((kept + 1))
+            continue
+        fi
         value=""
         [[ $line == *=* ]] && value="${line#*=}"
         if [[ ! $key =~ $name_re ]]; then
@@ -214,6 +239,9 @@ load_env_vars() {
         fi
         printf '%s\n' "$entry" >> "$ENV_TMP"
     done < "$ENV_FILE"
+    if [ "$kept" -gt 0 ]; then
+        print_info "$kept other line(s) of $ENV_FILE stay on the host"
+    fi
     ENV_VARS=(--env-file "$ENV_TMP")
 }
 
@@ -317,7 +345,6 @@ start_interactive() {
             ln -sf /home/vscode/.claude/.claude.json /home/vscode/.claude.json 2>/dev/null || true
         fi
         git config --global --add safe.directory /workspace 2>/dev/null
-        [ -f /workspace/.env ] && set -a && source /workspace/.env && set +a
         /workspace/.devcontainer/setup-git-credentials.sh 2>/dev/null || true
         /workspace/.devcontainer/setup-worktree-paths.sh 2>/dev/null || true
         exec zsh
@@ -383,7 +410,6 @@ start_daemon() {
                 ln -sf /home/vscode/.claude/.claude.json /home/vscode/.claude.json 2>/dev/null || true
             fi
             git config --global --add safe.directory /workspace 2>/dev/null
-            [ -f /workspace/.env ] && set -a && source /workspace/.env && set +a
             /workspace/.devcontainer/setup-git-credentials.sh 2>/dev/null || true
             /workspace/.devcontainer/setup-worktree-paths.sh 2>/dev/null || true
             exec zsh

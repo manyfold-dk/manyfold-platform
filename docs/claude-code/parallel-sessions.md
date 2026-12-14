@@ -43,7 +43,7 @@ tofu init -backend-config="$main/infrastructure/.working/cloud/bootstrap/backend
 tofu plan -var-file="$main/infrastructure/.working/cloud/bootstrap/terraform.tfvars"
 ```
 
-`./scripts/dev-shell.sh` reads the main checkout's `.env` by explicit path, also when it starts from a worktree; `--env-file <path>` names another file.
+`./scripts/dev-shell.sh` reads the main checkout's `.env` by explicit path, also when it starts from a worktree; `--env-file <path>` names another file. The container gets only `LOCAL_WORKSPACE_FOLDER`, `TERM_PROGRAM`, `QUARKUS_HTTP_HOST` and `GITHUB_USERNAME` from it, and no credential: `git push` runs on the host ([`.devcontainer/README.md`](../../.devcontainer/README.md#git-credentials)).
 
 For feature work, start from the main repo with the `dev-workflow` skill first, then continue from the worktree it creates.
 
