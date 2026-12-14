@@ -5,13 +5,4 @@
 export PATH="$PATH:/Applications/Visual Studio Code.app/Contents/Resources/app/bin"
 export PATH="$HOME/.local/bin:$PATH"
 
-# Load environment variables from .env file if it exists
-if [[ -f "$HOME/.env" ]]; then
-    set -a
-    source "$HOME/.env"
-    set +a
-elif [[ -f "/workspace/.env" ]]; then
-    set -a
-    source "/workspace/.env"
-    set +a
-fi
+# No environment file is loaded here: the container and its shells get no credential.
