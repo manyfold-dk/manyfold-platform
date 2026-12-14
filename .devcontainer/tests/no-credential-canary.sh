@@ -12,11 +12,12 @@
 #     every docker argument, every file passed to docker run --env-file, the script's output.
 #
 #   Container part (the devcontainer image; skipped with --host-only):
-#     - interactive: the start script that dev-shell.sh passed, run in the image with the
-#       environment file it passed and the fixture .env at /workspace/.env, up to the shell
-#       it ends in;
-#     - daemon: the same start script detached, then a shell through docker exec, as
-#       dev-shell.sh --exec opens it;
+#     - interactive and daemon: the start script that dev-shell.sh passed on that branch, run
+#       in the image with the environment file it passed and the fixture .env at
+#       /workspace/.env, with a terminal (docker run -i -t), until it has become the
+#       container's zsh. The test checks that this zsh has a terminal, as with dev-shell.sh,
+#       and then runs the probe through docker exec. Unlike dev-shell.sh, the test starts both
+#       detached, so that no terminal is needed on the host;
 #     - post-create: the postCreateCommand of devcontainer.json, run with the remoteEnv of
 #       devcontainer.json.
 #     In each: the probe's own environment; zsh and bash, login and interactive, and sh; the
@@ -55,8 +56,16 @@ while [ $# -gt 0 ]; do
     case "$1" in
         --host-only) HOST_ONLY=true; shift ;;
         --build) BUILD=true; shift ;;
-        --tree) TREE="$(cd "${2:?--tree needs a directory}" && pwd)"; shift 2 ;;
-        --image) IMAGE="${2:?--image needs a tag}"; shift 2 ;;
+        --tree|--image)
+            if [ $# -lt 2 ] || [ -z "$2" ]; then
+                echo "$0: $1 needs a value" >&2; exit 2
+            fi
+            if [ "$1" = --tree ]; then
+                TREE="$(cd "$2" && pwd)" || { echo "$0: no directory $2" >&2; exit 2; }
+            else
+                IMAGE="$2"
+            fi
+            shift 2 ;;
         *) echo "usage: $0 [--host-only] [--tree <dir>] [--image <tag>] [--build]" >&2; exit 2 ;;
     esac
 done
@@ -68,13 +77,18 @@ fail() { printf 'FAIL  %s\n' "$1"; FAILS=$((FAILS + 1)); }
 expect() { if [ "$2" = "$3" ]; then pass "$1 ($2)"; else fail "$1 (got $2, want $3)"; fi; }
 
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/no-credential-canary.XXXXXX")"
-CONTAINERS=()
+# Every container of this run carries this label and a name with this random run id; the
+# cleanup removes the containers with the label, and no other container.
+RUN_ID="$(od -An -N6 -tx1 /dev/urandom | tr -d ' \n')"
+RUN_LABEL="no-credential-canary=$RUN_ID"
 # shellcheck disable=SC2329  # runs from the EXIT trap
 cleanup() {
-    local c
-    for c in "${CONTAINERS[@]+"${CONTAINERS[@]}"}"; do
-        docker rm -f "$c" >/dev/null 2>&1 || true
-    done
+    local id
+    if [ "$HOST_ONLY" = false ]; then
+        for id in $(docker ps -aq --filter "label=$RUN_LABEL" 2>/dev/null || true); do
+            docker rm -f "$id" >/dev/null 2>&1 || true
+        done
+    fi
     rm -rf -- "$WORK"
 }
 trap cleanup EXIT
@@ -243,23 +257,32 @@ check_probe() {
 
 COMMON=(-v "$FIX:/workspace" -v "$WORK/canary:/canary:ro" -w /workspace)
 
-# interactive: the start script ends in an interactive zsh, which reads the probe from stdin
-c="canary-interactive-$$"; CONTAINERS+=("$c")
-printf 'sh /canary/probe.sh interactive\nexit\n' | docker run --rm -i --name "$c" "${COMMON[@]}" \
-    --env-file "$WORK/calls-interactive/passed.env" "$IMAGE" \
-    zsh -c "$(cat "$WORK/calls-interactive/startup.sh")" > "$WORK/probe-interactive" 2>&1 || true
-check_probe interactive "$WORK/probe-interactive" 2
-
-# daemon: the start script detached; then docker exec, as dev-shell.sh --exec does
-c="canary-daemon-$$"; CONTAINERS+=("$c")
-docker run -d -i -t --name "$c" "${COMMON[@]}" --env-file "$WORK/calls-daemon/passed.env" "$IMAGE" \
-    zsh -c "$(cat "$WORK/calls-daemon/startup.sh")" >/dev/null
-for _ in $(seq 1 60); do
-    [ "$(docker exec "$c" cat /proc/1/cmdline 2>/dev/null | tr '\0' ' ')" = "zsh " ] && break
-    sleep 1
-done
-docker exec "$c" sh /canary/probe.sh daemon > "$WORK/probe-daemon" 2>&1 || true
-check_probe daemon "$WORK/probe-daemon" 2
+# run_start_branch <label>: runs the start script of that dev-shell.sh branch with a terminal,
+# waits until it has become the container's zsh, checks that this zsh has a terminal, and
+# runs the probe through docker exec.
+run_start_branch() {
+    local label="$1" c="canary-$1-$RUN_ID" ready=false
+    if ! docker run -d -i -t --name "$c" --label "$RUN_LABEL" "${COMMON[@]}" \
+        --env-file "$WORK/calls-$label/passed.env" "$IMAGE" \
+        zsh -c "$(cat "$WORK/calls-$label/startup.sh")" >/dev/null; then
+        fail "container $label: docker run failed"; return
+    fi
+    for _ in $(seq 1 60); do
+        if [ "$(docker exec "$c" cat /proc/1/cmdline 2>/dev/null | tr '\0' ' ')" = "zsh " ]; then
+            ready=true; break
+        fi
+        sleep 1
+    done
+    if [ "$ready" = false ]; then
+        fail "container $label: the start script did not become zsh within 60 seconds"; return
+    fi
+    expect "container $label: the start script ends in zsh with a terminal" \
+        "$(docker exec "$c" readlink /proc/1/fd/0 2>/dev/null | sed -n 's|^/dev/pts/.*|terminal|p')" terminal
+    docker exec "$c" sh /canary/probe.sh "$label" > "$WORK/probe-$label" 2>&1 || true
+    check_probe "$label" "$WORK/probe-$label" 2
+}
+run_start_branch interactive
+run_start_branch daemon
 
 # post-create: the command from devcontainer.json, with the remoteEnv of devcontainer.json,
 # as the image's user. remoteEnv is also the positive control of this path.
@@ -295,17 +318,20 @@ with open(env_out, "w", encoding="utf-8") as f:
     for name, value in cfg.get("remoteEnv", {}).items():
         f.write(f"{name}={value.replace('${localWorkspaceFolder}', workspace)}\n")
 EOF
-c="canary-postcreate-$$"; CONTAINERS+=("$c")
-docker run -d --name "$c" "${COMMON[@]}" --env-file "$WORK/canary/allowed-postcreate" \
-    "$IMAGE" sleep infinity >/dev/null
-docker exec "$c" /bin/sh -c "$(cat "$WORK/postcreate.cmd")" > "$WORK/postcreate-output" 2>&1 || true
-if grep -qF -f "$NEEDLE" "$WORK/postcreate-output"; then
-    fail "container postcreate: canary in the command's output"
+c="canary-postcreate-$RUN_ID"
+if docker run -d --name "$c" --label "$RUN_LABEL" "${COMMON[@]}" \
+    --env-file "$WORK/canary/allowed-postcreate" "$IMAGE" sleep infinity >/dev/null; then
+    docker exec "$c" /bin/sh -c "$(cat "$WORK/postcreate.cmd")" > "$WORK/postcreate-output" 2>&1 || true
+    if grep -qF -f "$NEEDLE" "$WORK/postcreate-output"; then
+        fail "container postcreate: canary in the command's output"
+    else
+        pass "container postcreate: no canary in the command's output"
+    fi
+    docker exec "$c" sh /canary/probe.sh postcreate > "$WORK/probe-postcreate" 2>&1 || true
+    check_probe postcreate "$WORK/probe-postcreate" "$(grep -c . "$WORK/canary/allowed-postcreate")"
 else
-    pass "container postcreate: no canary in the command's output"
+    fail "container postcreate: docker run failed"
 fi
-docker exec "$c" sh /canary/probe.sh postcreate > "$WORK/probe-postcreate" 2>&1 || true
-check_probe postcreate "$WORK/probe-postcreate" "$(grep -c . "$WORK/canary/allowed-postcreate")"
 
 [ "$FAILS" -eq 0 ] && { echo "ALL PASS"; exit 0; }
 echo "$FAILS FAILED"

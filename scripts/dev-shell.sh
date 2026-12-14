@@ -161,11 +161,13 @@ EOF
 # Line rules: comments and blank lines are skipped. A byte-order mark on the first line, a
 # trailing CR (a CRLF file) and leading whitespace are dropped, and a last line without a
 # newline still counts. The name ends at the first "=", and the value keeps every later "=".
-# One leading and one trailing double quote are removed from the value. A value cannot span
-# lines. A line that docker run would refuse, or print with its value in the error, is
-# skipped with a warning that names its line number, never its value: a line that is not
-# valid UTF-8, a name that is empty, holds whitespace or starts with anything but a printable
-# ASCII character, and a NAME=value line longer than the 65535 bytes that docker run reads.
+# A line whose name is not one of ENV_FILE_NAMES is skipped and only counted, never named;
+# so is a line with an "export " prefix or with whitespace before the "=". One leading and
+# one trailing double quote are removed from the value. A value cannot span lines. A line
+# that docker run would refuse, or print with its value in the error, is skipped with a
+# warning that names its line number, never its value: a line that is not valid UTF-8, a
+# passed name without "=", and a NAME=value line longer than the 65535 bytes that docker run
+# reads.
 env_file_name_passes() {
     local name
     for name in "${ENV_FILE_NAMES[@]}"; do
@@ -206,7 +208,6 @@ load_env_vars() {
 
     local line key value entry lineno=0 kept=0
     local utf8_re=$'^([^\x80-\xff]|[\xc2-\xdf][\x80-\xbf]|\xe0[\xa0-\xbf][\x80-\xbf]|[\xe1-\xec\xee\xef][\x80-\xbf][\x80-\xbf]|\xed[\x80-\x9f][\x80-\xbf]|\xf0[\x90-\xbf][\x80-\xbf][\x80-\xbf]|[\xf1-\xf3][\x80-\xbf][\x80-\xbf][\x80-\xbf]|\xf4[\x80-\x8f][\x80-\xbf][\x80-\xbf])*$'
-    local name_re='^[[:graph:]][^[:space:]]*$'
     while IFS= read -r line || [ -n "$line" ]; do
         lineno=$((lineno + 1))
         [ "$lineno" -eq 1 ] && line="${line#$'\xef\xbb\xbf'}"
@@ -224,12 +225,11 @@ load_env_vars() {
             kept=$((kept + 1))
             continue
         fi
-        value=""
-        [[ $line == *=* ]] && value="${line#*=}"
-        if [[ ! $key =~ $name_re ]]; then
+        if [[ $line != *=* ]]; then
             print_warning "Skipping line $lineno of $ENV_FILE: not a NAME=value line"
             continue
         fi
+        value="${line#*=}"
         value="${value%\"}"
         value="${value#\"}"
         entry="$key=$value"
@@ -345,7 +345,7 @@ start_interactive() {
             ln -sf /home/vscode/.claude/.claude.json /home/vscode/.claude.json 2>/dev/null || true
         fi
         git config --global --add safe.directory /workspace 2>/dev/null
-        /workspace/.devcontainer/setup-git-credentials.sh 2>/dev/null || true
+        /workspace/.devcontainer/setup-git-credentials.sh || true
         /workspace/.devcontainer/setup-worktree-paths.sh 2>/dev/null || true
         exec zsh
     '
@@ -410,7 +410,7 @@ start_daemon() {
                 ln -sf /home/vscode/.claude/.claude.json /home/vscode/.claude.json 2>/dev/null || true
             fi
             git config --global --add safe.directory /workspace 2>/dev/null
-            /workspace/.devcontainer/setup-git-credentials.sh 2>/dev/null || true
+            /workspace/.devcontainer/setup-git-credentials.sh || true
             /workspace/.devcontainer/setup-worktree-paths.sh 2>/dev/null || true
             exec zsh
         '

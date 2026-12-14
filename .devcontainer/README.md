@@ -63,9 +63,15 @@ token is stored in it.
   post-create command nor the shell profile sources `/workspace/.env`.
 - **Git:** fetching a public repository works inside the container. Run `git push`, and a `gh`
   command that needs a login, on the host.
-- **An older container** may still hold the token that an earlier setup stored in
-  `~/.git-credentials/github`. `setup-git-credentials.sh` removes that file and its credential
-  helper setting at the next start.
+- **An image or container from before this setup** keeps the old behaviour: its shell profile
+  still reads `/workspace/.env`, and a container keeps the environment it was created with.
+  Rebuild once: `./scripts/dev-shell.sh --rebuild` (or `--rebuild-daemon`), or **Dev
+  Containers: Rebuild Container** in VS Code. `dev-shell.sh` builds the image only when it is
+  missing, and restarts an existing daemon container as it is.
+- **A token that an earlier setup stored** in `~/.git-credentials/github`, with its credential
+  helper setting, is removed by `setup-git-credentials.sh` each time it runs: when
+  `dev-shell.sh` starts or restarts a container, and when VS Code creates one. Without that
+  helper setting, the script leaves a file at that path as it is and says so.
 
 The VS Code Dev Containers extension can forward the host's own Git credential helper and SSH
 agent into the container, independently of this configuration. Whether it does is a setting of
