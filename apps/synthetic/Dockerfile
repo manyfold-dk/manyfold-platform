@@ -1,5 +1,7 @@
 # The in-cluster browser runner. The edge Worker in src/edge deploys with wrangler, not here.
-FROM mcr.microsoft.com/playwright:v1.60.0-noble
+# The image carries the browsers of one Playwright version, and the browser download is skipped
+# below, so its tag and @playwright/test in package.json move together (src/runner/image.test.ts).
+FROM mcr.microsoft.com/playwright:v1.66.0-noble
 WORKDIR /app
 ENV PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./

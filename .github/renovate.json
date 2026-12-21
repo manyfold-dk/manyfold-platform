@@ -1,8 +1,12 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "description": "This repository pins upstream images by tag and digest in plain manifests, and an installation runs those pins as they are (ADR-0055). It pins every action and reusable workflow by digest with its release tag. It holds the application sources and the devcontainer that an installation must carry byte for byte (ADR-0054), so their npm, Maven and devcontainer tool updates land here and reach an installation when it moves its pin. Renovate keeps all of these current. Only the kubernetes, github-actions, npm, maven and pip_requirements managers and the regex managers below are enabled: other dependencies are out of this configuration's scope.",
+  "description": "This repository pins upstream images by tag and digest in plain manifests, and an installation runs those pins as they are (ADR-0055). It pins every action and reusable workflow by digest with its release tag. It holds the application sources and the devcontainer that an installation must carry byte for byte (ADR-0054), so their npm, Maven and devcontainer tool updates land here and reach an installation when it moves its pin. Renovate keeps all of these current. Only the kubernetes, github-actions, npm, maven, pip_requirements and dockerfile managers and the regex managers below are enabled: other dependencies are out of this configuration's scope.",
   "extends": ["github>manyfold-dk/estate-baseline//renovate/default.json"],
-  "enabledManagers": ["kubernetes", "github-actions", "npm", "maven", "pip_requirements", "custom.regex"],
+  "enabledManagers": ["kubernetes", "github-actions", "npm", "maven", "pip_requirements", "dockerfile", "custom.regex"],
+  "dockerfile": {
+    "description": "The synthetic runner's image, which must carry the browsers of the Playwright version the application uses.",
+    "fileMatch": ["^apps/synthetic/Dockerfile$"]
+  },
   "pip_requirements": {
     "description": "The TechDocs generator's one Python requirement in the Backstage image.",
     "fileMatch": ["^apps/backstage/requirements\\.txt$"]
@@ -117,11 +121,16 @@
       "groupName": "npm dependencies of website-frontend"
     },
     {
-      "description": "The synthetic runner's image carries the browsers of one Playwright version and skips the browser download (apps/synthetic/Dockerfile), and no enabled manager moves that image. A Playwright update alone would leave the runner without browsers, so Playwright for the synthetic application waits until the image moves with it.",
-      "matchManagers": ["npm"],
-      "matchFileNames": ["apps/synthetic/package.json"],
-      "matchPackageNames": ["@playwright/test"],
+      "description": "The dockerfile manager is on for the synthetic runner's image alone, which the next rule enables. Its built-in file pattern also finds every other Dockerfile, and those are out of this configuration's scope.",
+      "matchManagers": ["dockerfile"],
       "enabled": false
+    },
+    {
+      "description": "The synthetic runner's image carries the browsers of one Playwright version and skips the browser download (apps/synthetic/Dockerfile). A Playwright update alone would leave the runner without browsers, so the package and the image move in one pull request; a unit test fails when their versions differ.",
+      "matchFileNames": ["apps/synthetic/package.json", "apps/synthetic/Dockerfile"],
+      "matchPackageNames": ["@playwright/test", "mcr.microsoft.com/playwright"],
+      "enabled": true,
+      "groupName": "Synthetic runner Playwright"
     },
     {
       "description": "age stays below 1.4 until the pinned KSOPS can read the post-quantum keys that age-keygen makes by default from that version on.",
