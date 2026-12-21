@@ -431,8 +431,10 @@ that is not in the register is a finding, not an exception.
 ### Phase 1: Key Generation and Distribution
 
 ```bash
-# Generate Age keypair
-age-keygen -o keys.txt
+# Generate Age keypair. -pq=false makes a classic key: from age 1.4 the default is a
+# post-quantum key, which KSOPS reads only from version 4.5 on (docs/setup/secrets-management.md).
+# Leave the option out with age older than 1.3, which does not know it.
+age-keygen -pq=false -o keys.txt
 
 # keys.txt contains:
 # # created: 2024-01-01T00:00:00Z

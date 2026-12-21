@@ -35,17 +35,17 @@ spec:
           args:
             - |
               set -e
-              KSOPS_VERSION="4.4.0"
+              KSOPS_VERSION="4.5.1"
               # Detect architecture and set appropriate binary/checksum
               ARCH=$(uname -m)
               case "$ARCH" in
                 x86_64|amd64)
                   KSOPS_ARCH="x86_64"
-                  KSOPS_SHA256="72973ce5a97d7ad0318c9f6ae4df2aa94a4a564c45fdf71772b759dff4df0cb4"
+                  KSOPS_SHA256="9641e03a301bf2fc4b98d0e837a0351e1ca443ecd7a68b25e6af2149fbb2ef30"
                   ;;
                 aarch64|arm64)
                   KSOPS_ARCH="arm64"
-                  KSOPS_SHA256="df0ced165a73801c7f03e4e650314e645f050c1a453f891f6f7ca45695af6fc6"
+                  KSOPS_SHA256="c7bb562cc2d580a1decc6c77a35e4d35575fb01ca003425726004ecd13dc1cb5"
                   ;;
                 *)
                   echo "Unsupported architecture: $ARCH" && exit 1

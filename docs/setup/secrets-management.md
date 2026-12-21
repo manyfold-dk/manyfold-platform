@@ -55,8 +55,38 @@ scripts read their own fixed path and ignore `KUBECONFIG`.
 
 The following tools are installed in the devcontainer:
 
-- **sops** (v3.10.x) - Encrypts/decrypts YAML files
-- **age** (v1.3.x) - Modern encryption tool used by SOPS
+- **sops** - Encrypts/decrypts YAML files
+- **age** - Modern encryption tool used by SOPS
+
+Their versions are pinned in [`.devcontainer/Dockerfile`](../../.devcontainer/Dockerfile).
+
+### Key types
+
+From age 1.4, `age-keygen` makes a post-quantum key by default (public key `age1pq1...`).
+Before that it makes a classic key by default (public key `age1...`); version 1.3 makes a
+post-quantum key only with `-pq`. `setup-sops-age.sh generate` takes the default of the
+installed `age-keygen`. KSOPS in the ArgoCD repo-server reads post-quantum keys only from
+version 4.5 on. An older KSOPS fails on them, and one post-quantum key in its key file also
+stops it from decrypting files that use a classic key.
+
+So before you give a running repo-server a new key, finish its rollout and check which KSOPS
+every pod has. (At the first setup there is no KSOPS yet; the
+[patch](#3-provision-key-to-cluster) installs it.) During a rollout an old pod still serves,
+and it reads a changed key file without a restart:
+
+```bash
+kubectl --kubeconfig <cloud-kubeconfig> -n argocd rollout status deployment/argocd-repo-server
+kubectl --kubeconfig <cloud-kubeconfig> -n argocd logs --prefix --tail=-1 \
+  -l app.kubernetes.io/name=argocd-repo-server -c install-ksops
+```
+
+While any pod is older than 4.5, make a classic key: add `-pq=false` to the `age-keygen`
+command, as in [the rotation steps](#re-encrypting-after-key-rotation). An `age-keygen` older
+than 1.3 does not know the option; leave it out there, because that version makes only classic
+keys. Always pass `-o <file>`: without it `age-keygen` prints the private key to the terminal.
+
+For a post-quantum key, the `sops` that you run yourself must also be version 3.12 or later.
+As long as one is in use, do not go back to a KSOPS older than 4.5.
 
 ## Initial Setup
 
@@ -194,11 +224,13 @@ This opens the decrypted content in your editor. When you save and close, SOPS r
 opens every file it syncs. Keep the old key available until every encrypted file and the
 cluster have moved to the new one. Run the commands from the repository root.
 
-1. Generate the new keypair in a separate file. `setup-sops-age.sh generate` refuses to
-   overwrite an existing `~/.config/sops/age/keys.txt`:
+1. Generate the new keypair in a separate file, of a [type](#key-types) that the running
+   repo-server can read. `setup-sops-age.sh generate` refuses to overwrite an existing
+   `~/.config/sops/age/keys.txt`:
 
    ```bash
-   age-keygen -o ~/.config/sops/age/new-keys.txt   # prints the new public key
+   # prints the new public key; -pq=false makes a classic key, which KSOPS reads before and after 4.5
+   age-keygen -pq=false -o ~/.config/sops/age/new-keys.txt
    ```
 
 2. Give the cluster both keys. An age key file can hold several identities, and SOPS tries
@@ -210,8 +242,14 @@ cluster have moved to the new one. Run the commands from the repository root.
    (cd infrastructure/clusters/cloud/scripts && ./setup-sops-age.sh create ~/.config/sops/age/transition-keys.txt)
    ```
 
-   Then restart the repo-server, as in
-   [Provision Key to Cluster](#3-provision-key-to-cluster).
+   Then restart the repo-server, and go on only when the rollout has finished. Do not run
+   `setup-sops-age.sh create` without a file name here: it installs the default key file,
+   which holds the old key alone:
+
+   ```bash
+   kubectl --kubeconfig <cloud-kubeconfig> -n argocd rollout restart deployment/argocd-repo-server
+   kubectl --kubeconfig <cloud-kubeconfig> -n argocd rollout status deployment/argocd-repo-server
+   ```
 
 3. Replace the public key in every `.sops.yaml` that governs encrypted files. List them with
    `git ls-files '*.sops.yaml'`; today it is the cloud secrets directory.
@@ -260,10 +298,11 @@ cluster have moved to the new one. Run the commands from the repository root.
 
 7. Provision the new key alone on the cluster (`./setup-sops-age.sh create
    ~/.config/sops/age/new-keys.txt` from `infrastructure/clusters/cloud/scripts`, then restart
-   the repo-server). Replace `~/.config/sops/age/keys.txt` with the new key file, run
-   `unset SOPS_AGE_KEY_FILE` (step 4 pointed it at the transition file, and sops does not fall
-   back to the default file when that path is gone), delete the transition file, and destroy
-   the old key once nothing needs it.
+   the repo-server and wait for the rollout, as in step 2). Move the old
+   `~/.config/sops/age/keys.txt` to `old-keys.txt` beside it, and only then move
+   `new-keys.txt` to `keys.txt`. Run `unset SOPS_AGE_KEY_FILE` (step 4 pointed it at the
+   transition file, and sops does not fall back to the default file when that path is gone)
+   and delete the transition file. Destroy the old key once nothing needs it.
 
 ## Rotation Cadence and Triggers
 

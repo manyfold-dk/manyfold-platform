@@ -110,7 +110,7 @@ cluster-internal host	.svc	platform/components/kube-prometheus-stack/values-clou
 cluster-internal host	.svc	platform/observability/synthetic/caddy-ingest.yaml
 # the Caddy tag carries a three-part upstream version that Renovate bumps (ADR-0055, .github/renovate.json)
 exact version	*	platform/observability/synthetic/caddy-ingest.yaml
-exact version	4.4.0	platform/argocd/components/ksops/repo-server-patch.yaml
+exact version	4.5.1	platform/argocd/components/ksops/repo-server-patch.yaml
 # Documents: the published ADRs and runbooks.
 # The vendored baseline-agent rows at the end of this file allow the docs/adr/ and
 # docs/runbooks/ paths. The ADRs and runbooks also name paths of the platform repository as
