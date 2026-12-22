@@ -6,8 +6,9 @@ exact version	*	build/parent/pom.xml
 # XML schema and namespace versions
 exact version	*	build/lint/pmd-ruleset.xml
 exact version	*	build/lint/spotbugs-exclude.xml
-# a plugin version with four parts reads as an address
+# a version with four parts reads as an address (a plugin, the Quarkus platform)
 IPv4 address	4.10.5.0	build/parent/pom.xml
+IPv4 address	3.40.2.1	build/parent/pom.xml
 # this file names the values it allows
 IPv4 address	*	.publish-allow.tsv
 exact version	*	.publish-allow.tsv
