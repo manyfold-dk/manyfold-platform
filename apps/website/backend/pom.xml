@@ -28,7 +28,7 @@
     <!-- Plugin versions -->
     <compiler-plugin.version>3.16.0</compiler-plugin.version>
     <enforcer-plugin.version>3.7.0</enforcer-plugin.version>
-    <surefire-plugin.version>3.6.1</surefire-plugin.version>
+    <surefire-plugin.version>3.7.0</surefire-plugin.version>
 
     <!-- Lint: configuration and plugin versions come from the parent (build/lint/). -->
     <manyfold.build.dir>${project.basedir}/../../../build</manyfold.build.dir>
