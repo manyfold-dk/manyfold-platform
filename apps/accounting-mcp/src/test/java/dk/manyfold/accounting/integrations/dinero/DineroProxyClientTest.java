@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import jakarta.ws.rs.WebApplicationException;
 import java.net.URI;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -61,6 +62,31 @@ class DineroProxyClientTest {
   @Test
   void rejectsPathTraversal() {
     assertEquals(400, statusOf(() -> configured().buildTarget("../../secret", null)));
+  }
+
+  /** An escaped dot or slash decodes to a dot segment upstream, so it is refused as well. */
+  @Test
+  void rejectsAnEncodedPathTraversal() {
+    for (String path :
+        List.of(
+            "v1/%2e%2e/self",
+            "v1/.%2e/self",
+            "v1/%2E%2E/self",
+            "%2e%2e/self",
+            "v1%2f%2e%2e%2fself",
+            "v1/%2e/self",
+            "v1/%5cself",
+            "v1/%zz/self",
+            "v1/{organizationId}/%2e%2e/654321/contacts")) {
+      assertEquals(400, statusOf(() -> configured().buildTarget(path, null)), path);
+    }
+  }
+
+  @Test
+  void acceptsADotAndAnEscapeInsideASegment() {
+    assertEquals(
+        "https://api.dinero.dk/v1/123456/files/a%20b.pdf",
+        configured().buildTarget("v1/{organizationId}/files/a%20b.pdf", null).toString());
   }
 
   @Test

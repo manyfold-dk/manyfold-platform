@@ -62,6 +62,8 @@ managers and no others:
 | `github-actions` | The actions and reusable workflows, pinned by digest with their release tag |
 | `npm` | `apps/slack-bot`, `apps/synthetic` and `apps/website/frontend`: `package.json` and `pnpm-lock.yaml` |
 | `maven` | `apps/accounting-mcp/pom.xml`, `apps/website/backend/pom.xml` and the parent they inherit their versions from, `build/parent/pom.xml` |
+| `pip_requirements` | The TechDocs generator's Python requirement in `apps/backstage/requirements.txt` |
+| `dockerfile` | The base image of the synthetic runner, `apps/synthetic/Dockerfile`, and no other Dockerfile |
 | Regex | The `estate-baseline` checkout in `ci.yml`, and the ArgoCD CLI, SOPS, age and kustomize version ARGs in `.devcontainer/Dockerfile` |
 
 An installation does not override these files. It runs the image pins as they are (ADR-0055),
@@ -73,8 +75,10 @@ request here is therefore the only place these versions change.
 - A merged bump reaches an installation when the installation moves its pin to a commit that
   contains it. The installation's render harness shows an image change in that move, and the
   installation's byte-equal check confirms the copied files.
-- The npm and Maven updates come as weekly grouped pull requests (the `estate-baseline`
-  preset), and the devcontainer tools as one weekly `Dev Tooling` pull request. None of them
+- Weekly pull requests: one group for Maven and one for the devcontainer tools (`Dev Tooling`),
+  each with a second one for major versions; one per application for minor and patch npm
+  updates; and one group for major npm updates. Playwright of the synthetic checks moves with
+  its image in a pull request of its own. None of them
   auto-merges: the application builds and tests (`node-apps`, `java-apps`, `maven`) are not
   required status checks, so GitHub's auto-merge would merge a bump that fails them.
   Merge an update after those checks pass.
