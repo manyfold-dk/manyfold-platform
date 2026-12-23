@@ -65,6 +65,7 @@
     }
   ],
   "ignoreDeps": ["dk.manyfold:manyfold-app-parent"],
+  "prConcurrentLimit": 8,
   "packageRules": [
     {
       "description": "The gate checkout and the estate-baseline actions and workflows move together: the publish-check job runs the checkout's gate with the action's scanners.",
@@ -72,7 +73,7 @@
       "groupName": "estate-baseline"
     },
     {
-      "description": "The npm and maven managers update only the applications an installation carries byte for byte; the next rule enables those. The baseline preset groups their updates weekly.",
+      "description": "The npm and maven managers update only the applications an installation carries byte for byte; the next rule enables those. The baseline preset groups Maven updates and major npm updates weekly; the rules below group the other npm updates.",
       "matchManagers": ["npm", "maven"],
       "enabled": false
     },
@@ -93,6 +94,27 @@
       "description": "No automerge for npm or Maven updates, which overrides the baseline preset's devDependency and test-dependency automerge. The application builds and tests (node-apps, java-apps, maven) are not required status checks here, so GitHub's auto-merge would merge a bump that fails them.",
       "matchManagers": ["npm", "maven"],
       "automerge": false
+    },
+    {
+      "description": "One pull request per application for minor and patch npm updates, in place of the baseline preset's one group. Most of these updates change lockfiles only, and when Renovate then rewrites an existing branch it leaves out each lockfile that already has its new content, so a branch with several lockfiles loses some of them. Major updates change package.json, which makes Renovate build the whole branch again, so they stay in the preset's group.",
+      "matchManagers": ["npm"],
+      "matchFileNames": ["apps/slack-bot/package.json"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "npm dependencies of slack-bot"
+    },
+    {
+      "description": "As above, for the synthetic checks.",
+      "matchManagers": ["npm"],
+      "matchFileNames": ["apps/synthetic/package.json"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "npm dependencies of synthetic"
+    },
+    {
+      "description": "As above, for the website frontend.",
+      "matchManagers": ["npm"],
+      "matchFileNames": ["apps/website/frontend/package.json"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "npm dependencies of website-frontend"
     },
     {
       "description": "The synthetic runner's image carries the browsers of one Playwright version and skips the browser download (apps/synthetic/Dockerfile), and no enabled manager moves that image. A Playwright update alone would leave the runner without browsers, so Playwright for the synthetic application waits until the image moves with it.",

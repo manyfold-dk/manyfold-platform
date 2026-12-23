@@ -73,8 +73,9 @@ request here is therefore the only place these versions change.
 - A merged bump reaches an installation when the installation moves its pin to a commit that
   contains it. The installation's render harness shows an image change in that move, and the
   installation's byte-equal check confirms the copied files.
-- The npm and Maven updates come as weekly grouped pull requests (the `estate-baseline`
-  preset), and the devcontainer tools as one weekly `Dev Tooling` pull request. None of them
+- Weekly pull requests: one group for Maven and one for the devcontainer tools (`Dev Tooling`),
+  each with a second one for major versions; one per application for minor and patch npm
+  updates; and one group for major npm updates. None of them
   auto-merges: the application builds and tests (`node-apps`, `java-apps`, `maven`) are not
   required status checks, so GitHub's auto-merge would merge a bump that fails them.
   Merge an update after those checks pass.
