@@ -26,11 +26,11 @@
   <properties>
     <quarkus.platform.group-id>io.quarkus.platform</quarkus.platform.group-id>
     <quarkus.platform.artifact-id>quarkus-bom</quarkus.platform.artifact-id>
-    <quarkus.platform.version>3.40.2</quarkus.platform.version>
+    <quarkus.platform.version>3.40.2.1</quarkus.platform.version>
     <maven.compiler.release>25</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <!-- Shared test dependencies the Quarkus BOM does not cover. -->
-    <wiremock.version>3.13.2</wiremock.version>
+    <wiremock.version>3.13.3</wiremock.version>
 
     <!-- Lint. The configuration lives in build/lint/; each application sets manyfold.build.dir
          to this directory's parent, relative to itself, since a parent cannot know where its
