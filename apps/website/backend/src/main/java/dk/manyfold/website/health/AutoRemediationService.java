@@ -33,9 +33,9 @@ import org.jboss.logging.Logger;
  * Alertmanager gives no answer, the cycle acts on nothing.
  *
  * <p>
- * Only the replica that holds the {@link RemediationWorkerLease} acts, so the
- * cooldown and attempt limit, which each replica keeps in memory, hold as they
- * would for a single replica.
+ * Only the replica that holds the {@link RemediationWorkerLease} acts. The
+ * cooldown and the attempt limit count the restarts of both replicas
+ * ({@link RemediationAttempts}).
  */
 @ApplicationScoped
 public class AutoRemediationService {

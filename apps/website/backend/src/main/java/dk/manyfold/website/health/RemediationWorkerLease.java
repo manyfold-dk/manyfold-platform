@@ -17,18 +17,12 @@ import org.jboss.logging.Logger;
  *
  * <p>
  * Both replicas read the same active alerts from Alertmanager (issue #529), and
- * each keeps {@link RemediationService}'s cooldown and attempt limit in its own
- * memory. If both acted, one alert could get a restart from each replica within
- * the cooldown. The lease is a key in the Redis both replicas share: the
- * replica that finds it free takes it, renews it every cycle, and is the only
- * one that acts. When the holder stops, the key expires and the other replica
- * takes it over at its next cycle.
- *
- * <p>
- * A hand-over starts with an empty attempt history: the new holder can act on a
- * resource the old one restarted less than a cooldown ago, and counts the
- * hourly attempt limit from zero. That happens once per hand-over, where two
- * acting replicas could double every restart.
+ * one of them is enough to act on them. The lease is a key in the Redis both
+ * replicas share: the replica that finds it free takes it, renews it every
+ * cycle, and is the only one that acts. When the holder stops, the key expires
+ * and the other replica takes it over at its next cycle. The cooldown and the
+ * attempt limit carry over, because {@link RemediationAttempts} keeps them in
+ * the same Redis (issue #531).
  */
 @ApplicationScoped
 public class RemediationWorkerLease {
