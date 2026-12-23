@@ -44,8 +44,10 @@ Alertmanager, CI ──(bearer token)──> /api/v1/alerts/webhook, /api/v1/pip
   gone as soon as it resolves, whichever replica its resolution reached. Auto-remediation fails
   closed: without an answer from Alertmanager it restarts nothing in that cycle. Only one replica
   runs it, the holder of the Redis key `platform:auto-remediation:worker` (renewed every 60 s
-  cycle, expires after 150 s), so the cooldown and attempt limit each replica keeps in memory hold
-  as for one replica; without Redis no replica restarts anything. The three alert
+  cycle, expires after 150 s); without Redis no replica restarts anything by itself. The restart
+  attempts of the last hour are in Redis too (`platform:remediation:attempts`), so the cooldown,
+  the hourly limit and the health page's count cover both replicas; while Redis gives no answer they
+  cover only the attempts of the replica that is asked. The three alert
   endpoints fall back to the alerts this replica was sent by webhook, which can include alerts
   whose resolution reached the other replica, and say so in `X-Alert-Source: replica`
   (`alertmanager` otherwise). `/health` counts Prometheus' firing alerts, silenced ones included.
@@ -94,7 +96,7 @@ cluster's overlay sets its own values through the environment:
 | `MANYFOLD_PROMETHEUS_URL` | Prometheus for health, alert counts on `/health` and history |
 | `MANYFOLD_ALERTMANAGER_URL` | Alertmanager for the active alerts; `MANYFOLD_ALERTMANAGER_RECEIVER` names the webhook's receiver (default `backend-webhook`) |
 | `QUARKUS_OTEL_EXPORTER_OTLP_ENDPOINT` | Trace collector |
-| `QUARKUS_REDIS_HOSTS` | Redis holding the alert stream |
+| `QUARKUS_REDIS_HOSTS` | Redis holding the alert stream, the auto-remediation lease and the restart attempts |
 | `MANYFOLD_STATUS_BACKEND_URL` | The address the status page probes this backend at |
 | `MANYFOLD_STATUS_PUBLIC_TLS_TARGET` | `host:port` whose certificate the status page reports (optional) |
 | `MANYFOLD_HEALTH_POD_APPS` | Applications checked by pod phase, `name\|namespace\|label=value`, comma-separated (optional) |

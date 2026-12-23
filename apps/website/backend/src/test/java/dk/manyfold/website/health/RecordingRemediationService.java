@@ -13,7 +13,7 @@ class RecordingRemediationService extends RemediationService {
 	};
 
 	RecordingRemediationService() {
-		super(null);
+		super(null, null);
 	}
 
 	@Override
