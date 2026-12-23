@@ -102,6 +102,12 @@
       "enabled": false
     },
     {
+      "description": "age stays below 1.4 until the pinned KSOPS can read the post-quantum keys that age-keygen makes by default from that version on.",
+      "matchFileNames": [".devcontainer/Dockerfile"],
+      "matchPackageNames": ["FiloSottile/age"],
+      "allowedVersions": "<1.4"
+    },
+    {
       "description": "Group devcontainer tool updates",
       "matchFileNames": [".devcontainer/**"],
       "groupName": "Dev Tooling",
