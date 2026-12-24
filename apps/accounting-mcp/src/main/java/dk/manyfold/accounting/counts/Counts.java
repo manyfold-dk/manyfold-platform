@@ -15,8 +15,8 @@ public record Counts(Count unpaidInvoices, WindowedCount receiptsWithoutVoucher)
    * One number.
    *
    * @param count the vendor's number, or {@code null} when it could not be read; never a stand-in 0
-   * @param asOf when the vendor was asked, in whole seconds: the age of the number, or of the
-   *     failure
+   * @param asOf when the read ended or was given up, in whole seconds: the age of the number, or of
+   *     the failure
    * @param reason {@code null} with a count, else why there is none
    */
   public record Count(Integer count, Instant asOf, Reason reason) {}

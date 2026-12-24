@@ -16,6 +16,11 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Executor;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
@@ -26,12 +31,19 @@ import org.jboss.logging.Logger;
  * them: a count for {@link #COUNT_TTL}, a failure for {@link #FAILURE_TTL}. A caller that polls
  * therefore costs the vendor's shared rate limit next to nothing. An expired count is never served
  * in place of a failure.
+ *
+ * <p>A read runs apart from the call that starts it, at most one per number. A call waits for it no
+ * longer than {@link #PATIENCE}, then answers without that number; the read goes on, and a later
+ * call finds its result. So a vendor that hangs holds up neither the callers nor their threads.
  */
 @ApplicationScoped
 public class AccountingCounts {
 
   static final Duration COUNT_TTL = Duration.ofMinutes(15);
   static final Duration FAILURE_TTL = Duration.ofMinutes(1);
+
+  /** How long one call waits for the vendor, for both numbers together. */
+  static final Duration PATIENCE = Duration.ofSeconds(6);
 
   static final String INVOICES_PATH = "v1/{organizationId}/invoices";
 
@@ -50,48 +62,89 @@ public class AccountingCounts {
   private final int windowDays;
   private final Supplier<Instant> clock;
 
-  private Count invoices;
-  private Count receipts;
+  private final Duration patience;
+  private final Executor executor;
+
+  private CompletableFuture<Count> invoices;
+  private CompletableFuture<Count> receipts;
 
   @Inject
   public AccountingCounts(
       DineroProxyClient dinero,
       @ConfigProperty(name = "accounting.counts.receipt-window-days") int windowDays) {
-    this(dinero, windowDays, Instant::now);
+    this(dinero, windowDays, Instant::now, PATIENCE, Thread::startVirtualThread);
   }
 
-  /** Test seam: a caller-supplied clock keeps the cache testable without sleeping. */
-  AccountingCounts(DineroProxyClient dinero, int windowDays, Supplier<Instant> clock) {
+  /** Test seam: the clock, the patience and where a read runs. */
+  AccountingCounts(
+      DineroProxyClient dinero,
+      int windowDays,
+      Supplier<Instant> clock,
+      Duration patience,
+      Executor executor) {
     this.dinero = dinero;
     this.windowDays = windowDays;
     this.clock = clock;
+    this.patience = patience;
+    this.executor = executor;
   }
 
-  /** Both numbers, from the cache where it still holds. Callers wait for a read in progress. */
-  public synchronized Counts current() {
+  /** Both numbers, from the cache where it still holds. */
+  public Counts current() {
     if (windowDays < 1) {
       throw new IllegalStateException("accounting.counts.receipt-window-days must be 1 or more");
     }
-    if (expired(invoices)) {
-      invoices = read("unpaid invoices", INVOICES_PATH, INVOICES_QUERY, AccountingCounts::total);
+    long deadline = System.nanoTime() + patience.toNanos();
+    CompletableFuture<Count> invoiceRead;
+    CompletableFuture<Count> receiptRead;
+    synchronized (this) {
+      invoices = latest(invoices, this::readInvoices);
+      receipts = latest(receipts, this::readReceipts);
+      invoiceRead = invoices;
+      receiptRead = receipts;
     }
-    if (expired(receipts)) {
-      String uploadedAfter = VENDOR_DATE.format(clock.get().minus(windowDays, ChronoUnit.DAYS));
-      String query =
-          "fileStatus=Unused&uploadedAfter=" + uploadedAfter + "&pageSize=" + FILES_PAGE_SIZE;
-      receipts = read("receipts without voucher", FILES_PATH, query, AccountingCounts::length);
-    }
+    Count invoiceCount = await(invoiceRead, deadline);
+    Count receiptCount = await(receiptRead, deadline);
     return new Counts(
-        invoices,
-        new WindowedCount(receipts.count(), receipts.asOf(), receipts.reason(), windowDays));
+        invoiceCount,
+        new WindowedCount(
+            receiptCount.count(), receiptCount.asOf(), receiptCount.reason(), windowDays));
+  }
+
+  /** The given read while it runs or its result still holds, else a new one. */
+  private CompletableFuture<Count> latest(CompletableFuture<Count> read, Supplier<Count> reader) {
+    boolean usable =
+        read != null
+            && !read.isCompletedExceptionally()
+            && (!read.isDone() || !expired(read.join()));
+    return usable ? read : CompletableFuture.supplyAsync(reader, executor);
   }
 
   private boolean expired(Count cached) {
-    if (cached == null) {
-      return true;
-    }
     Duration ttl = cached.count() == null ? FAILURE_TTL : COUNT_TTL;
     return !clock.get().isBefore(cached.asOf().plus(ttl));
+  }
+
+  private Count await(CompletableFuture<Count> read, long deadline) {
+    try {
+      return read.get(Math.max(0, deadline - System.nanoTime()), TimeUnit.NANOSECONDS);
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+    } catch (ExecutionException | TimeoutException e) {
+      LOG.debug("No result within the patience of one call", e);
+    }
+    return result(null, Reason.VENDOR_UNAVAILABLE);
+  }
+
+  private Count readInvoices() {
+    return read("unpaid invoices", INVOICES_PATH, INVOICES_QUERY, AccountingCounts::total);
+  }
+
+  private Count readReceipts() {
+    String uploadedAfter = VENDOR_DATE.format(clock.get().minus(windowDays, ChronoUnit.DAYS));
+    String query =
+        "fileStatus=Unused&uploadedAfter=" + uploadedAfter + "&pageSize=" + FILES_PAGE_SIZE;
+    return read("receipts without voucher", FILES_PATH, query, AccountingCounts::length);
   }
 
   private Count read(String what, String path, String query, Function<JsonNode, Integer> counter) {
@@ -114,8 +167,11 @@ public class AccountingCounts {
       // The class only: a parser's message quotes the vendor's answer.
       LOG.warnf("Could not count %s: %s", what, e.getClass().getName());
     }
-    return new Count(
-        count, clock.get().truncatedTo(ChronoUnit.SECONDS), count == null ? reason : null);
+    return result(count, count == null ? reason : null);
+  }
+
+  private Count result(Integer count, Reason reason) {
+    return new Count(count, clock.get().truncatedTo(ChronoUnit.SECONDS), reason);
   }
 
   /** The proxy's own refusals: 503 without credentials, 429 from our rate limit. */

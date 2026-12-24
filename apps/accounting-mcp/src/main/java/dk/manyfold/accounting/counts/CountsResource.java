@@ -15,7 +15,7 @@ import jakarta.ws.rs.core.MediaType;
  * {@code GET /api/counts}: two numbers for a status screen, behind a role of its own ({@link
  * IdentityResolver#ACCOUNTING_COUNTS_READER}) that opens nothing else. It does not go through the
  * {@link dk.manyfold.accounting.integrations.IntegrationGateway}, whose role would open every read.
- * Every call is audited, a refused one too.
+ * Every call that reaches it is audited, also one that this gate refuses.
  */
 @Path("/api/counts")
 public class CountsResource {

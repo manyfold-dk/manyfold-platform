@@ -24,7 +24,8 @@ Four front doors over one in-process integration layer:
 - **REST passthrough** `/api/integrations/<vendor>/**` -- GET/HEAD only, kept internal for now.
 - **Receipt upload** `/api/integrations/dinero/files` -- named multipart write resource, exposed
   publicly but bearer- and writer-gated.
-- **Counts** `/api/counts` -- two numbers for a status screen, behind a role of its own.
+- **Counts** `/api/counts` -- two numbers for a status screen, behind a role of its own. It reads
+  through `DineroProxyClient` directly, not through the gateway.
 
 The MCP read tool and REST passthrough delegate to `IntegrationGateway`, which owns the generic
 read guardrails (role gate, vendor allowlist, read-only method policy, audit). The upload resource
@@ -42,7 +43,7 @@ e-conomic has no writer and no write tool.
 | `/.well-known/oauth-protected-resource/mcp` | RFC 9728 protected-resource metadata | Public |
 | `/api/integrations/<vendor>/**` | REST read passthrough (GET/HEAD); `<vendor>` is `dinero` or `economic` | Bearer (default OIDC tenant) |
 | `POST /api/integrations/dinero/files` | Multipart receipt upload (`file` part) | Bearer (`aud=accounting-mcp`) + `integration-writer` |
-| `GET /api/counts` | [Two numbers](#counts) for a status screen | Bearer (`aud=accounting-mcp`) + `accounting-counts-reader` |
+| `GET /api/counts` | [Two numbers](#counts) for a status screen | Bearer (default OIDC tenant, `aud=accounting-mcp`) + `accounting-counts-reader` |
 | `/q/health/live`, `/q/health/ready` | Health probes | Public |
 | `/q/metrics` | Prometheus metrics | Public |
 
@@ -111,12 +112,14 @@ returned `FileGuid`, which it can bind with `dinero_create_purchase_voucher`.
 
 - `unpaidInvoices` counts the sales invoices with the status Booked or Overdue.
 - `receiptsWithoutVoucher` counts the files uploaded in the last `windowDays` days that no voucher
-  uses. Dinero has no call that lists draft vouchers, so a draft that waits for booking is not in
-  this number. A second copy of a receipt whose voucher exists is.
+  uses. It is not the number of vouchers to book: Dinero has no call that lists draft vouchers. A
+  second copy of a receipt counts, also when the voucher has the first one.
 - `count` is `null` when the number could not be read, never 0, and `reason` says why:
   `not-configured`, `rate-limited` or `vendor-unavailable`. The status stays 200.
-- `asOf` is the time of the read, or of the failed attempt. The service keeps a count for 15
-  minutes and a failure for one minute, so a caller may poll.
+- `asOf` is when the read ended, or was given up. The service keeps a count for 15 minutes and a
+  failure for one minute, so a caller may poll.
+- A call waits at most 6 seconds for Dinero and then answers without the missing number. The read
+  goes on, and a later call gets its result.
 
 The realm role `accounting-counts-reader` opens this call and no other, and no other role opens it.
 

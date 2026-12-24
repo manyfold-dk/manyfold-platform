@@ -3,7 +3,9 @@ package dk.manyfold.accounting.counts;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import dk.manyfold.accounting.counts.Counts.Reason;
 import dk.manyfold.accounting.integrations.ProxyResult;
 import dk.manyfold.accounting.integrations.dinero.DineroProxyClient;
@@ -14,8 +16,9 @@ import jakarta.ws.rs.core.MediaType;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
 import java.util.function.Supplier;
 import org.junit.jupiter.api.Test;
 
@@ -28,14 +31,14 @@ class AccountingCountsTest {
   private static final String TWO_FILES = "[{\"Name\":\"a.pdf\"},{\"Name\":\"b.pdf\"}]";
 
   private final Vendor vendor = new Vendor();
-  private Instant now = Instant.parse("2026-03-01T10:00:00.123456Z");
-  private final AccountingCounts counts = new AccountingCounts(vendor, 90, () -> now);
+  private volatile Instant now = Instant.parse("2026-03-01T10:00:00.123456Z");
+  private final AccountingCounts counts = counts(90);
 
   /** Answers the two reads as the test says, and keeps what was asked. */
   static class Vendor extends DineroProxyClient {
     Supplier<ProxyResult> invoices = () -> answer(200, THREE_UNPAID);
     Supplier<ProxyResult> files = () -> answer(200, TWO_FILES);
-    final List<String> asked = new ArrayList<>();
+    final List<String> asked = new CopyOnWriteArrayList<>();
 
     Vendor() {
       super(DineroTestConfig.configured(), null, null, null);
@@ -46,6 +49,12 @@ class AccountingCountsTest {
       asked.add(method + " " + path + "?" + query);
       return path.endsWith("/invoices") ? invoices.get() : files.get();
     }
+  }
+
+  /** Reads on the caller's thread, so that each test is one sequence. */
+  private AccountingCounts counts(int windowDays) {
+    return new AccountingCounts(
+        vendor, windowDays, () -> now, Duration.ofSeconds(1), Runnable::run);
   }
 
   private static ProxyResult answer(int status, String body) {
@@ -115,7 +124,7 @@ class AccountingCountsTest {
     vendor.invoices = vendorAnswer;
     vendor.files = vendorAnswer;
 
-    Counts answer = new AccountingCounts(vendor, 90, () -> now).current();
+    Counts answer = counts(90).current();
 
     assertNull(answer.unpaidInvoices().count());
     assertEquals(reason, answer.unpaidInvoices().reason());
@@ -172,9 +181,50 @@ class AccountingCountsTest {
     assertEquals(5, vendor.asked.size(), "only the failed number is read again");
   }
 
+  /**
+   * A vendor that accepts the read and does not answer: each call returns after its patience, with
+   * the number that is known; no second read starts; and the late answer is there afterwards.
+   */
+  @Test
+  void aHangingVendorHoldsUpNoCallAndIsAskedOnce() {
+    CountDownLatch vendorAnswers = new CountDownLatch(1);
+    vendor.invoices =
+        () -> {
+          try {
+            vendorAnswers.await();
+          } catch (InterruptedException e) {
+            throw new IllegalStateException(e);
+          }
+          return answer(200, THREE_UNPAID);
+        };
+    AccountingCounts async =
+        new AccountingCounts(
+            vendor, 90, () -> now, Duration.ofMillis(500), Thread::startVirtualThread);
+
+    for (int call = 0; call < 2; call++) {
+      Counts answer = assertTimeoutPreemptively(Duration.ofSeconds(5), async::current);
+      assertNull(answer.unpaidInvoices().count());
+      assertEquals(Reason.VENDOR_UNAVAILABLE, answer.unpaidInvoices().reason());
+      assertEquals(2, answer.receiptsWithoutVoucher().count());
+    }
+    assertEquals(2, vendor.asked.size());
+
+    vendorAnswers.countDown();
+    assertEquals(3, async.current().unpaidInvoices().count());
+    assertEquals(2, vendor.asked.size());
+  }
+
+  /** The names a reader of the answer depends on. */
+  @Test
+  void theReasonsHaveTheirAgreedNames() throws Exception {
+    assertEquals(
+        "[\"not-configured\",\"rate-limited\",\"vendor-unavailable\"]",
+        new ObjectMapper().writeValueAsString(Reason.values()));
+  }
+
   @Test
   void aWindowBelowOneDayIsRefused() {
-    AccountingCounts misconfigured = new AccountingCounts(vendor, 0, () -> now);
+    AccountingCounts misconfigured = counts(0);
 
     assertThrows(IllegalStateException.class, misconfigured::current);
   }
