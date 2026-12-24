@@ -274,7 +274,9 @@ test('/status counts only the alerts a human would act on', async ({ page }) => 
   // Zero is not news, so the line is absent; the heartbeat and the inhibited
   // info alerts never reach this count.
   await page.goto('/status')
+  await expect(page.getByRole('status')).toHaveText('All systems operational')
   await expect(page.getByText(/needs? attention/)).toHaveCount(0)
+  await expect(page.getByText('Alerts not measured')).toHaveCount(0)
 
   await page.unroute('**/api/v1/health/summary')
   await page.route('**/api/v1/health/summary', (route) =>
@@ -294,6 +296,7 @@ test('/status reads an unknown overall status as not measured, not a disruption'
   await page.goto('/status')
 
   await expect(page.getByRole('status')).toHaveText('Not measured')
+  await expect(page.getByText('Alerts not measured')).toBeVisible()
   await expect(page.getByText(/needs? attention/)).toHaveCount(0)
 })
 

@@ -31,7 +31,8 @@ export interface HealthLayer {
 export interface HealthResponse {
   overall: 'healthy' | 'degraded' | 'unhealthy';
   layers: HealthLayer[];
-  activeAlerts: number;
+  /** null when the backend could not count the alerts. */
+  activeAlerts: number | null;
 }
 
 export interface HealthSummary {

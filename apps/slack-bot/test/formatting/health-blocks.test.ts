@@ -102,6 +102,11 @@ describe('formatHealthBlocks', () => {
     expect(blocks[1]).toMatchObject({ type: 'divider' });
   });
 
+  it('says that the alerts are not known when nobody counted them', () => {
+    const blocks = formatHealthBlocks({ overall: 'degraded', layers: [], activeAlerts: null });
+    expect(JSON.stringify(blocks)).toContain('Active alerts not known');
+  });
+
   it('renders each layer with correct emoji', () => {
     const health: HealthResponse = {
       overall: 'degraded',

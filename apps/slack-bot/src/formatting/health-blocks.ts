@@ -52,7 +52,15 @@ export function formatHealthBlocks(health: HealthResponse): KnownBlock[] {
     });
   }
 
-  if (health.activeAlerts > 0) {
+  if (health.activeAlerts === null) {
+    blocks.push(
+      { type: 'divider' },
+      {
+        type: 'section',
+        text: { type: 'mrkdwn', text: ':white_circle: *Active alerts not known*' },
+      },
+    );
+  } else if (health.activeAlerts > 0) {
     blocks.push(
       { type: 'divider' },
       {
