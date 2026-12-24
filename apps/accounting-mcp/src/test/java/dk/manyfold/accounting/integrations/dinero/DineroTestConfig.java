@@ -2,8 +2,8 @@ package dk.manyfold.accounting.integrations.dinero;
 
 import java.util.Optional;
 
-/** Test helper: hand-built {@link DineroConfig} instances for the pure-logic Dinero tests. */
-final class DineroTestConfig {
+/** Test helper: hand-built {@link DineroConfig} instances for the pure-logic tests. */
+public final class DineroTestConfig {
 
   private DineroTestConfig() {}
 
@@ -51,7 +51,7 @@ final class DineroTestConfig {
     };
   }
 
-  static DineroConfig configured() {
+  public static DineroConfig configured() {
     return of("https://api.dinero.dk", "id", "secret", "apikey", "123456");
   }
 }
