@@ -10,11 +10,11 @@ import java.util.List;
 import org.eclipse.microprofile.jwt.JsonWebToken;
 
 /**
- * Resolves the calling agent/user for the accounting integration (ADR-0043) and gates the two
- * operator-owned capability roles that authorize the Dinero passthrough and writes. This is a
- * standalone MCP service (no product SPA), so unlike a product portal there is no {@code user <
- * editor < admin} hierarchy -- only the flat {@code integration-reader} / {@code
- * integration-writer} realm roles matter.
+ * Resolves the calling agent/user for the accounting integration (ADR-0043) and gates the
+ * operator-owned capability roles that authorize the passthrough, the writes and the counts. This
+ * is a standalone MCP service (no product SPA), so unlike a product portal there is no {@code user
+ * < editor < admin} hierarchy -- only the flat {@code integration-reader}, {@code
+ * integration-writer} and {@code accounting-counts-reader} realm roles matter.
  *
  * <p>Auth wiring is profile-dependent (see application.properties):
  *
@@ -23,9 +23,9 @@ import org.eclipse.microprofile.jwt.JsonWebToken;
  *       the REST passthrough) has already validated the Keycloak access token, so {@link
  *       SecurityIdentity} carries {@code realm_access.roles}.
  *   <li><b>dev</b>: OIDC is disabled and {@link DevIdentityAugmentor} turns the anonymous caller
- *       into a config-driven {@link SecurityIdentity} holding both roles, so the tools -- including
- *       the {@code @RolesAllowed} write tools -- run end to end locally against live Dinero creds
- *       without a real IdP. This class has no dev branch of its own.
+ *       into a config-driven {@link SecurityIdentity} holding both integration roles, so the tools
+ *       -- including the {@code @RolesAllowed} write tools -- run end to end locally against live
+ *       Dinero creds without a real IdP. This class has no dev branch of its own.
  *   <li><b>test</b>: {@code @TestSecurity} supplies a synthetic identity.
  * </ul>
  */
@@ -43,6 +43,12 @@ public class IdentityResolver {
    * (ADR-0043). Flat capability role, same shape as {@link #INTEGRATION_READER}.
    */
   public static final String INTEGRATION_WRITER = "integration-writer";
+
+  /**
+   * Operator-owned Keycloak realm role that opens {@code GET /api/counts} and nothing else: neither
+   * the read passthrough nor a write. Holding another role here does not imply it.
+   */
+  public static final String ACCOUNTING_COUNTS_READER = "accounting-counts-reader";
 
   /** The audit subject of an unauthenticated caller. */
   public static final String ANONYMOUS = "anonymous";
@@ -128,6 +134,18 @@ public class IdentityResolver {
       return pr;
     }
     throw new ForbiddenException(INTEGRATION_WRITER + " role required");
+  }
+
+  /**
+   * Require the operator-owned {@link #ACCOUNTING_COUNTS_READER} realm role. Same shape as {@link
+   * #requireIntegrationReader()}.
+   */
+  public Profile requireAccountingCountsReader() {
+    Profile pr = current();
+    if (hasRole(ACCOUNTING_COUNTS_READER)) {
+      return pr;
+    }
+    throw new ForbiddenException(ACCOUNTING_COUNTS_READER + " role required");
   }
 
   private boolean hasRole(String role) {

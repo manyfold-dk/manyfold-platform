@@ -10,6 +10,7 @@ writes, and e-conomic, for reads only. See ADR-0043 (not yet published).
 - [Endpoints](#endpoints)
 - [MCP tools](#mcp-tools)
 - [Receipt ingestion](#receipt-ingestion)
+- [Counts](#counts)
 - [Configuration](#configuration)
 - [Local development](#local-development)
 - [Guardrails](#guardrails)
@@ -17,12 +18,13 @@ writes, and e-conomic, for reads only. See ADR-0043 (not yet published).
 
 ## Architecture
 
-Three front doors over one in-process integration layer:
+Four front doors over one in-process integration layer:
 
 - **MCP connector** `/mcp` (Streamable HTTP) -- the agent front door for Cowork/Claude.
 - **REST passthrough** `/api/integrations/<vendor>/**` -- GET/HEAD only, kept internal for now.
 - **Receipt upload** `/api/integrations/dinero/files` -- named multipart write resource, exposed
   publicly but bearer- and writer-gated.
+- **Counts** `/api/counts` -- two numbers for a status screen, behind a role of its own.
 
 The MCP read tool and REST passthrough delegate to `IntegrationGateway`, which owns the generic
 read guardrails (role gate, vendor allowlist, read-only method policy, audit). The upload resource
@@ -40,6 +42,7 @@ e-conomic has no writer and no write tool.
 | `/.well-known/oauth-protected-resource/mcp` | RFC 9728 protected-resource metadata | Public |
 | `/api/integrations/<vendor>/**` | REST read passthrough (GET/HEAD); `<vendor>` is `dinero` or `economic` | Bearer (default OIDC tenant) |
 | `POST /api/integrations/dinero/files` | Multipart receipt upload (`file` part) | Bearer (`aud=accounting-mcp`) + `integration-writer` |
+| `GET /api/counts` | [Two numbers](#counts) for a status screen | Bearer (`aud=accounting-mcp`) + `accounting-counts-reader` |
 | `/q/health/live`, `/q/health/ready` | Health probes | Public |
 | `/q/metrics` | Prometheus metrics | Public |
 
@@ -93,6 +96,30 @@ receipt.pdf 00000000-0000-0000-0000-000000000000
 The receipt byte path is disk -> uploader -> accounting-mcp -> Dinero. The agent only consumes the
 returned `FileGuid`, which it can bind with `dinero_create_purchase_voucher`.
 
+## Counts
+
+`GET /api/counts` answers two numbers from Dinero, and no name, amount or id:
+
+```json
+{
+  "unpaidInvoices": { "count": 3, "asOf": "2026-01-31T10:00:00Z", "reason": null },
+  "receiptsWithoutVoucher": {
+    "count": null, "asOf": "2026-01-31T10:00:00Z", "reason": "vendor-unavailable", "windowDays": 90
+  }
+}
+```
+
+- `unpaidInvoices` counts the sales invoices with the status Booked or Overdue.
+- `receiptsWithoutVoucher` counts the files uploaded in the last `windowDays` days that no voucher
+  uses. Dinero has no call that lists draft vouchers, so a draft that waits for booking is not in
+  this number. A second copy of a receipt whose voucher exists is.
+- `count` is `null` when the number could not be read, never 0, and `reason` says why:
+  `not-configured`, `rate-limited` or `vendor-unavailable`. The status stays 200.
+- `asOf` is the time of the read, or of the failed attempt. The service keeps a count for 15
+  minutes and a failure for one minute, so a caller may poll.
+
+The realm role `accounting-counts-reader` opens this call and no other, and no other role opens it.
+
 ## Configuration
 
 Credentials come from the environment (12-factor); blank keeps the service inert (503):
@@ -105,6 +132,7 @@ Credentials come from the environment (12-factor); blank keeps the service inert
 | `DINERO_BASE_URL` / `DINERO_AUTH_URL` | Overridable API base + token endpoint |
 | `ECONOMIC_APP_SECRET_TOKEN` / `ECONOMIC_AGREEMENT_GRANT_TOKEN` | e-conomic app secret token and agreement grant token, sent as `X-AppSecretToken` / `X-AgreementGrantToken`. In the Deployment both are optional references to the Secret `economic-credentials`: without it the pod starts and e-conomic stays inert |
 | `ECONOMIC_BASE_URL` | Overridable e-conomic API base (default `https://restapi.e-conomic.com`) |
+| `COUNTS_RECEIPT_WINDOW_DAYS` | How many days back `/api/counts` counts receipts without a voucher (default 90) |
 | `DB_URL`, or in production `DB_HOST` / `DB_NAME` / `DB_PORT` (5432); `DB_USERNAME` / `DB_PASSWORD` | Postgres for the write ledger. Dev mode reads `DB_URL` only; unset, Dev Services start a database |
 | `OIDC_AUTH_SERVER_URL` / `MCP_TOKEN_AUDIENCE` | Keycloak realm + MCP audience |
 
@@ -112,7 +140,7 @@ Credentials come from the environment (12-factor); blank keeps the service inert
 
 ```bash
 cd apps/accounting-mcp
-mvn quarkus:dev          # OIDC disabled in %dev; a config identity holds both integration roles
+mvn quarkus:dev          # OIDC disabled in %dev; a config identity holds both integration roles, not the counts role
 mvn verify               # tests, Checkstyle and the format check (google-java-format)
 mvn spotless:apply       # format; verify only checks
 ```
