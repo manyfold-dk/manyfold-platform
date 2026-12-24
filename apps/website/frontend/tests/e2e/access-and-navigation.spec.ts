@@ -384,6 +384,16 @@ test.describe('Platform features from top to bottom', () => {
     await expect(rowPod.getByRole('button', { name: /Pod \d+s/ })).toBeVisible()
   })
 
+  test('platform trend says when nobody counted the alerts', async ({ page }) => {
+    await page.route('**/api/v1/health', (route) =>
+      route.fulfill({
+        json: { ...layeredHealth, overallStatus: 'unknown', activeAlerts: [], firingAlerts: null }
+      })
+    )
+    await page.goto('/platform')
+    await expect(page.getByRole('cell', { name: 'not measured', exact: true })).toBeVisible()
+  })
+
   test('platform alerts pre-fill the restart form from labels, never from the alert name', async ({
     page
   }) => {

@@ -2,7 +2,8 @@
 
 // One signal per row of the picture on /stack and /status: the four stack
 // layers, then the four services that run on them. `activeAlerts` counts only
-// alerts at warning or critical -- the ones a human would act on.
+// alerts at warning or critical -- the ones a human would act on -- and is null
+// when nothing counted them.
 export interface HealthSummary {
   overall: string
   infrastructure: string
@@ -15,7 +16,7 @@ export interface HealthSummary {
   delivery: string
   observability: string
   pipelines: string
-  activeAlerts: number
+  activeAlerts: number | null
   timestamp: string
 }
 
@@ -28,7 +29,7 @@ export interface LayeredHealthResponse {
   pipelines: PipelinesHealth
   applications: ApplicationsHealth
   activeAlerts: ActiveAlert[]
-  firingAlerts: number
+  firingAlerts: number | null
   timestamp: string
 }
 

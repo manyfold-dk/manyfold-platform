@@ -114,6 +114,7 @@ const headline = computed(() => {
   const tone = statusTone(overall.value)
   if (tone === 'ok') return 'All systems operational'
   if (tone === 'warn') return 'Degraded performance'
+  if (tone === 'unknown') return 'Not measured'
   return 'Service disruption'
 })
 const headlineClass = computed(() => {

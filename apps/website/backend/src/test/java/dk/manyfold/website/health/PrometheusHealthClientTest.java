@@ -7,7 +7,9 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
+import java.net.ServerSocket;
 import java.net.URLDecoder;
+import java.net.http.HttpTimeoutException;
 import java.nio.charset.StandardCharsets;
 
 import com.sun.net.httpserver.HttpServer;
@@ -130,6 +132,34 @@ class PrometheusHealthClientTest {
 	void aFailedCountIsAFailureNotZero() {
 		answer(503, "{\"status\":\"error\",\"error\":\"unavailable\"}");
 		assertThatThrownBy(() -> client().getArgoCDSyncedApps()).isInstanceOf(PrometheusQueryException.class);
+	}
+
+	@Test
+	void noFiringAlertCountsZero() throws PrometheusQueryException {
+		answer(200, NO_SERIES);
+		assertThat(client().getFiringAlerts()).isZero();
+	}
+
+	@Test
+	void anAlertCountThatFailedIsAFailureNotZero() {
+		PrometheusHealthClient client = client();
+		answer(503, "{\"status\":\"error\",\"error\":\"unavailable\"}");
+		assertThatThrownBy(client::getFiringAlerts).isInstanceOf(PrometheusQueryException.class);
+
+		server.stop(0);
+		assertThatThrownBy(client::getFiringAlerts).isInstanceOf(PrometheusQueryException.class);
+	}
+
+	/** It accepts the connection and says nothing; the client gives up. */
+	@Test
+	void anAlertCountThatTimesOutIsAFailureNotZero() throws IOException {
+		try (ServerSocket silent = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
+			PrometheusHealthClient client = new PrometheusHealthClient();
+			client.prometheusUrl = "http://" + silent.getInetAddress().getHostAddress() + ":" + silent.getLocalPort();
+			assertThatThrownBy(client::getFiringAlerts)
+					.isInstanceOf(PrometheusQueryException.class)
+					.hasCauseInstanceOf(HttpTimeoutException.class);
+		}
 	}
 
 	@Test

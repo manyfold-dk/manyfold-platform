@@ -26,7 +26,7 @@ interface HealthTrendPoint {
   platform: string
   pipelines: string
   applications: string
-  activeAlerts: number
+  activeAlerts: number | null
 }
 
 interface AlertActionInputs {
@@ -569,7 +569,7 @@ const storageUtilization = computed(() => {
                   {{ point.pipelines }} / {{ point.applications }}
                 </td>
                 <td class="px-4 py-3 text-slate-600">
-                  {{ point.activeAlerts }}
+                  {{ point.activeAlerts ?? 'not measured' }}
                 </td>
               </tr>
             </tbody>

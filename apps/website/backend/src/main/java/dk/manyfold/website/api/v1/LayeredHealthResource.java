@@ -111,6 +111,7 @@ public class LayeredHealthResource {
 	 * run on them (edge, identity, delivery, observability), plus the roll-ups the
 	 * phone widget and the header pill already read. Fields are only ever added
 	 * here -- the iPhone widget and /status.html read this by key.
+	 * {@code activeAlerts} is null when the alerts could not be counted.
 	 */
 	public record HealthSummary(
 			String overall,
@@ -124,7 +125,7 @@ public class LayeredHealthResource {
 			String delivery,
 			String observability,
 			String pipelines,
-			int activeAlerts,
+			Integer activeAlerts,
 			String timestamp) {
 	}
 }

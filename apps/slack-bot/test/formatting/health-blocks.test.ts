@@ -55,6 +55,22 @@ describe('formatStatusLine', () => {
     expect(result).toContain('5 active alerts');
   });
 
+  it('says that nobody counted the alerts, and does not call that unhealthy', () => {
+    const summary: HealthSummary = {
+      overall: 'unknown',
+      infrastructure: 'healthy',
+      cluster: 'healthy',
+      platform: 'healthy',
+      pipelines: 'unknown',
+      applications: 'healthy',
+      activeAlerts: null,
+    };
+    const result = formatStatusLine(summary);
+    expect(result).toContain(':white_circle: Platform not measured');
+    expect(result).toContain('active alerts not known');
+    expect(result).not.toMatch(/unhealthy|null|\b0\b/i);
+  });
+
   it('includes all layer statuses separated by pipes', () => {
     const summary: HealthSummary = {
       overall: 'healthy',

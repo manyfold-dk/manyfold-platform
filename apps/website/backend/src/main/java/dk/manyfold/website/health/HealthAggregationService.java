@@ -122,14 +122,14 @@ public class HealthAggregationService {
 	}
 
 	/** Aggregate health from all platform layers. */
-	private LayeredHealthResponse collectHealth() {
+	LayeredHealthResponse collectHealth() {
 		InfrastructureHealth infrastructure = collectInfrastructureHealth();
 		NetworkHealth network = collectNetworkHealth();
 		ClusterHealth cluster = collectClusterHealth();
 		PlatformHealth platform = collectPlatformHealth();
 		PipelinesHealth pipelines = collectPipelinesHealth();
 		ApplicationsHealth applications = collectApplicationsHealth();
-		int firingAlerts = prometheusClient.getFiringAlerts();
+		Integer firingAlerts = countFiringAlerts();
 
 		String overallStatus = calculateOverallStatus(
 				infrastructure.status(),
@@ -138,6 +138,10 @@ public class HealthAggregationService {
 				platform.status(),
 				pipelines.status(),
 				applications.status());
+		if (firingAlerts == null && LayeredHealthResponse.STATUS_HEALTHY.equals(overallStatus)) {
+			// Nobody knows whether an alert is firing, so nobody knows that all is well.
+			overallStatus = LayeredHealthResponse.STATUS_UNKNOWN;
+		}
 
 		return LayeredHealthResponse.of(
 				overallStatus,
@@ -492,6 +496,19 @@ public class HealthAggregationService {
 	}
 
 	/**
+	 * The number of firing alerts, or null when Prometheus gave no count: a query
+	 * that failed is not a platform without alerts.
+	 */
+	private Integer countFiringAlerts() {
+		try {
+			return prometheusClient.getFiringAlerts();
+		} catch (PrometheusQueryException e) {
+			LOG.warnf("Firing alert count unavailable: %s", e.getMessage());
+			return null;
+		}
+	}
+
+	/**
 	 * Summarise the firing alerts without naming them.
 	 *
 	 * <p>
@@ -502,8 +519,8 @@ public class HealthAggregationService {
 	 * {@code firingAlerts}, because the size of this list is the number of
 	 * summaries, not the number of alerts.
 	 */
-	private List<ActiveAlert> summariseAlerts(int firingAlerts) {
-		if (firingAlerts == 0) {
+	private List<ActiveAlert> summariseAlerts(Integer firingAlerts) {
+		if (firingAlerts == null || firingAlerts == 0) {
 			return List.of();
 		}
 		return List.of(

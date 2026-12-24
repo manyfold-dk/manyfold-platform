@@ -284,6 +284,19 @@ test('/status counts only the alerts a human would act on', async ({ page }) => 
   await expect(page.getByText('2 alerts need attention')).toBeVisible()
 })
 
+test('/status reads an unknown overall status as not measured, not a disruption', async ({
+  page
+}) => {
+  await page.unroute('**/api/v1/health/summary')
+  await page.route('**/api/v1/health/summary', (route) =>
+    route.fulfill({ json: { ...summary, overall: 'unknown', activeAlerts: null } })
+  )
+  await page.goto('/status')
+
+  await expect(page.getByRole('status')).toHaveText('Not measured')
+  await expect(page.getByText(/needs? attention/)).toHaveCount(0)
+})
+
 test('/status degrades honestly when the health API is down', async ({ page }) => {
   await page.unroute('**/api/v1/health/summary')
   await page.route('**/api/v1/health/summary', (route) => route.fulfill({ status: 503 }))
