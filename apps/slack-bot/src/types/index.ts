@@ -31,17 +31,19 @@ export interface HealthLayer {
 export interface HealthResponse {
   overall: 'healthy' | 'degraded' | 'unhealthy';
   layers: HealthLayer[];
-  activeAlerts: number;
+  /** null when the backend could not count the alerts. */
+  activeAlerts: number | null;
 }
 
 export interface HealthSummary {
-  overall: 'healthy' | 'degraded' | 'unhealthy';
+  overall: 'healthy' | 'degraded' | 'unhealthy' | 'unknown';
   infrastructure: string;
   cluster: string;
   platform: string;
   pipelines: string;
   applications: string;
-  activeAlerts: number;
+  /** null when the backend could not count the alerts. */
+  activeAlerts: number | null;
 }
 
 export interface AlertSummary {

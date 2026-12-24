@@ -7,7 +7,7 @@ vi.mock('../../src/config.js', () => ({
   config: { backend: { url: 'http://backend', timeoutMs: 1000 } },
 }));
 
-const { restartPod, restartDeployment, RemediationNotAuthorizedError } =
+const { getHealth, restartPod, restartDeployment, RemediationNotAuthorizedError } =
   await import('../../src/services/backend-client.js');
 
 function reply(status: number, body: unknown = { success: true, message: 'ok' }) {
@@ -48,5 +48,27 @@ describe('backend remediation client', () => {
   it('does not read an error page as a result', async () => {
     vi.stubGlobal('fetch', reply(500, { oops: true }));
     await expect(restartPod('website', 'web-1')).rejects.toThrow('HTTP 500');
+  });
+});
+
+describe('backend health client', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  const health = {
+    overallStatus: 'degraded',
+    infrastructure: { status: 'healthy', totalNodes: 3, healthyNodes: 3 },
+    cluster: { status: 'healthy', controlPlaneHealthy: true, totalPods: 1, runningPods: 1 },
+    platform: { status: 'healthy' },
+    pipelines: { status: 'unknown' },
+    applications: { status: 'degraded', apps: [] },
+    activeAlerts: [],
+  };
+
+  it('keeps an alert count nobody measured apart from zero', async () => {
+    vi.stubGlobal('fetch', reply(200, { ...health, firingAlerts: null }));
+    expect((await getHealth()).activeAlerts).toBeNull();
+
+    vi.stubGlobal('fetch', reply(200, { ...health, firingAlerts: 0 }));
+    expect((await getHealth()).activeAlerts).toBe(0);
   });
 });

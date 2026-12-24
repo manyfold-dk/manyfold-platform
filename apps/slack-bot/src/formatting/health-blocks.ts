@@ -15,7 +15,9 @@ export function formatStatusLine(summary: HealthSummary): string {
       ? 'Healthy'
       : summary.overall === 'degraded'
         ? 'Degraded'
-        : 'Unhealthy';
+        : summary.overall === 'unknown'
+          ? 'not measured'
+          : 'Unhealthy';
 
   return [
     `${emoji} Platform ${overallLabel}`,
@@ -24,7 +26,9 @@ export function formatStatusLine(summary: HealthSummary): string {
     `Platform: ${summary.platform}`,
     `Pipelines: ${summary.pipelines}`,
     `Apps: ${summary.applications}`,
-    `${summary.activeAlerts} active alerts`,
+    summary.activeAlerts === null
+      ? 'active alerts not known'
+      : `${summary.activeAlerts} active alerts`,
   ].join(' | ');
 }
 
@@ -48,7 +52,15 @@ export function formatHealthBlocks(health: HealthResponse): KnownBlock[] {
     });
   }
 
-  if (health.activeAlerts > 0) {
+  if (health.activeAlerts === null) {
+    blocks.push(
+      { type: 'divider' },
+      {
+        type: 'section',
+        text: { type: 'mrkdwn', text: ':white_circle: *Active alerts not known*' },
+      },
+    );
+  } else if (health.activeAlerts > 0) {
     blocks.push(
       { type: 'divider' },
       {

@@ -114,6 +114,7 @@ const headline = computed(() => {
   const tone = statusTone(overall.value)
   if (tone === 'ok') return 'All systems operational'
   if (tone === 'warn') return 'Degraded performance'
+  if (tone === 'unknown') return 'Not measured'
   return 'Service disruption'
 })
 const headlineClass = computed(() => {
@@ -126,7 +127,8 @@ const headlineClass = computed(() => {
 // Only alerts at warning or critical reach this count; the permanently firing
 // heartbeat and the inhibited info alerts are not news and are not counted.
 const alertLabel = computed(() => {
-  const count = healthSummary.value?.activeAlerts ?? 0
+  const count = healthSummary.value?.activeAlerts
+  if (count === null) return 'Alerts not measured'
   return count === 1 ? '1 alert needs attention' : `${count} alerts need attention`
 })
 
@@ -243,7 +245,11 @@ onBeforeUnmount(() => {
             <span class="h-2 w-2 rounded-full bg-warn" />Stale data
           </span>
           <span v-if="lastUpdated">Updated {{ lastUpdated }}</span>
-          <span v-if="healthSummary?.activeAlerts" class="font-mono text-xs">{{ alertLabel }}</span>
+          <span
+            v-if="healthSummary && healthSummary.activeAlerts !== 0"
+            class="font-mono text-xs"
+            >{{ alertLabel }}</span
+          >
         </div>
 
         <div class="flex flex-wrap items-center gap-5">

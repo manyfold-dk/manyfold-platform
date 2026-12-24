@@ -56,6 +56,7 @@ interface BackendHealthResponse {
     apps: Array<{ name: string; status: string; latencyMs: number }>;
   };
   activeAlerts: Array<{ name: string; severity: string; message: string }>;
+  firingAlerts: number | null;
 }
 
 function transformHealthResponse(raw: BackendHealthResponse): HealthResponse {
@@ -111,7 +112,8 @@ function transformHealthResponse(raw: BackendHealthResponse): HealthResponse {
   return {
     overall: raw.overallStatus as HealthResponse['overall'],
     layers,
-    activeAlerts: raw.activeAlerts.length,
+    // The list is empty both when no alert fires and when nobody could count them.
+    activeAlerts: raw.firingAlerts === null ? null : raw.activeAlerts.length,
   };
 }
 

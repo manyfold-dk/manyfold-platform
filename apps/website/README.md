@@ -75,7 +75,7 @@ so no caller holds the `admin` role.
 | Endpoint | Access | Purpose |
 |---|---|---|
 | `GET /api/v1/status`, `GET /api/v1/status/history` | public | The status page: services, their state, recent history |
-| `GET /api/v1/health`, `GET /api/v1/health/summary` | public | Layered platform health |
+| `GET /api/v1/health`, `GET /api/v1/health/summary` | public | Layered platform health. The alert count is `null`, and the overall status never `healthy`, while Prometheus gives no count |
 | `GET /api/v1/health/deep` | login | This backend: JVM, resources, dependencies |
 | `GET /api/v1/alerts`, `/alerts/summary`, `/alerts/critical` | login | Firing alerts, with labels, from Alertmanager; header `X-Alert-Source` says `alertmanager`, or `replica` when this replica's webhook store answered instead |
 | `POST /api/v1/alerts/webhook`, `POST /api/v1/pipeline/webhook` | bearer token | Alertmanager and pipeline events |

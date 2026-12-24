@@ -338,16 +338,13 @@ public class PrometheusHealthClient {
 	 * info alerts themselves (CPUThrottlingHigh and friends) are inhibited and
 	 * never notify anyone. A status page that counted those would read "5 active
 	 * alerts" on a completely healthy platform.
+	 *
+	 * @return the number of such alerts; zero when none is firing
 	 */
-	public int getFiringAlerts() {
-		try {
-			return queryInstant("count(" + ACTIONABLE_ALERTS + ")")
-					.map(Double::intValue)
-					.orElse(0);
-		} catch (PrometheusQueryException e) {
-			LOG.warnf("Firing alert count unavailable, reporting none: %s", e.getMessage());
-			return 0;
-		}
+	public int getFiringAlerts() throws PrometheusQueryException {
+		return queryInstant("count(" + ACTIONABLE_ALERTS + ")")
+				.map(Double::intValue)
+				.orElse(0);
 	}
 
 	private static final String SYNTHETIC_METRICS = "synthetic_check_up|synthetic_check_duration_seconds"

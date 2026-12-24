@@ -3,7 +3,13 @@ package dk.manyfold.website.api.v1.model;
 import java.time.Instant;
 import java.util.List;
 
-/** Layered health response model providing health at all platform layers. */
+/**
+ * Layered health response model providing health at all platform layers.
+ *
+ * <p>
+ * {@code firingAlerts} is null when the alerts could not be counted; the
+ * overall status is then never healthy.
+ */
 public record LayeredHealthResponse(
 		String overallStatus,
 		InfrastructureHealth infrastructure,
@@ -13,7 +19,7 @@ public record LayeredHealthResponse(
 		PipelinesHealth pipelines,
 		ApplicationsHealth applications,
 		List<ActiveAlert> activeAlerts,
-		int firingAlerts,
+		Integer firingAlerts,
 		String timestamp) {
 
 	public static final String STATUS_HEALTHY = "healthy";
@@ -104,7 +110,7 @@ public record LayeredHealthResponse(
 			PipelinesHealth pipelines,
 			ApplicationsHealth applications,
 			List<ActiveAlert> activeAlerts,
-			int firingAlerts) {
+			Integer firingAlerts) {
 		return new LayeredHealthResponse(
 				overallStatus,
 				infrastructure,
