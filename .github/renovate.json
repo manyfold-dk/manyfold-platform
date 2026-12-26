@@ -130,7 +130,7 @@
       "matchFileNames": ["apps/synthetic/package.json", "apps/synthetic/Dockerfile"],
       "matchPackageNames": ["@playwright/test", "mcr.microsoft.com/playwright"],
       "enabled": true,
-      "groupName": "Synthetic runner Playwright"
+      "groupName": "Playwright of synthetic"
     },
     {
       "description": "age stays below 1.4 until the pinned KSOPS can read the post-quantum keys that age-keygen makes by default from that version on.",
