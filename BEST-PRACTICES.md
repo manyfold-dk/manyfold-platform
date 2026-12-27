@@ -980,7 +980,7 @@ code -- that exit code is also how a genuinely failed deploy reports itself.
 
 ### Hetzner CSI Driver Does Not Support VolumeSnapshots
 
-**Status:** Blocked by upstream - no workaround available
+**Status:** Blocked by upstream - a file-level backup takes the place of snapshots
 
 **Problem:** The Hetzner Cloud CSI driver does not implement the `ControllerCreateSnapshot` capability required for Kubernetes VolumeSnapshots. This is a missing feature in the driver, not a configuration issue.
 
@@ -992,11 +992,12 @@ code -- that exit code is also how a genuinely failed deploy reports itself.
 **Current state:**
 - VolumeSnapshot CRDs and snapshot-controller are installed (for future compatibility)
 - Velero schedules have `snapshotVolumes: false`
-- Only Kubernetes manifests are backed up, not volume data
+- Volume data is backed up file by file (Velero fs-backup), but only for pods that carry the annotation `backup.velero.io/backup-volumes`: the databases and OpenBao, as ADR-0020 lists them. The PostgreSQL pods run `pg_dump` first, through a Velero hook
+- For every other volume only the Kubernetes objects are backed up, not the data
 
 **Workarounds:**
 1. **Application-level backups** - Use pg_dump, mysqldump, or similar tools for databases
-2. **Velero fs-backup** - File-level backup using Kopia/Restic (requires pod annotations)
+2. **Velero fs-backup** - File-level backup using Kopia/Restic (requires pod annotations); this is the one in use
 3. **OpenEBS LVM** - Add LVM layer on top of Hetzner volumes for local snapshot support
 
 **References:**
@@ -1005,14 +1006,15 @@ code -- that exit code is also how a genuinely failed deploy reports itself.
 
 ### Talos Snapshot Boot Failure with hcloud-upload-image (v1.12.1+)
 
-**Status:** Open - workaround available
+**Status:** Solved on 2026-06-10 - leave the static hostname out of the machine config
 
-**Problem:** Talos v1.12.1 snapshots created by `hcloud-upload-image` fail to boot on Hetzner Cloud. The server starts but Talos never initializes -- connection refused on port 50000. Both custom schematic and vanilla images are affected. A snapshot of an older release (from the v1.9 line) boots fine.
+**Problem:** A new node from a Talos v1.12.1 snapshot does not start on Hetzner Cloud. The server runs, but port 50000 refuses the connection, and the node restarts again and again. A snapshot of an older release (from the v1.9 line) starts.
 
-**Workaround:** Bootstrap new nodes from an older snapshot that boots, then upgrade in-place one minor version at a time up to the target using `talosctl upgrade --preserve`.
+**Cause:** The machine config sets `machine.network.hostname`. From Talos 1.12 on, a generated config also holds a `HostnameConfig` document, and Talos rejects a config that has both (`static hostname is already set in v1alpha1 config`). The snapshot and `hcloud-upload-image` are not at fault.
 
-**References:** an issue in the installation's tracker, and the completion notes of the
-Talos Packer snapshot migration plan.
+**Solution:** Leave `machine.network.hostname` out. On Hetzner Cloud, Talos takes the hostname from the name of the server. A new node then starts directly from the snapshot of the target version; the detour through an older snapshot and in-place upgrades is not needed. To find the error before a server exists, run `talosctl validate --mode cloud --config <file>`.
+
+**References:** the comments at the two config patches in [talos.tf](infrastructure/clusters/cloud/bootstrap/talos.tf).
 
 ### Talos Upgrade TLS Handshake Timeout
 

@@ -8,7 +8,7 @@ Procedure for upgrading Talos Linux on cluster nodes.
 - [Prerequisites](#prerequisites)
 - [Pre-Upgrade Checklist](#pre-upgrade-checklist)
 - [Upgrade Procedure](#upgrade-procedure)
-  - [Step 1: Build Snapshot for New Version (If Supported)](#step-1-build-snapshot-for-new-version-if-supported)
+  - [Step 1: Build Snapshot for New Version](#step-1-build-snapshot-for-new-version)
   - [Step 2: Upgrade Control Plane Nodes (One at a Time)](#step-2-upgrade-control-plane-nodes-one-at-a-time)
   - [Step 3: Upgrade Worker Nodes](#step-3-upgrade-worker-nodes)
   - [Step 4: Upgrade Kubernetes](#step-4-upgrade-kubernetes)
@@ -88,7 +88,7 @@ kubectl --kubeconfig <cloud-kubeconfig> get nodes -o wide
 
 ## Upgrade Procedure
 
-### Step 1: Build Snapshot for New Version (If Supported)
+### Step 1: Build Snapshot for New Version
 
 Create a Hetzner snapshot for the target Talos version. This ensures new servers (e.g., replacements) use the correct version.
 
@@ -110,7 +110,7 @@ export HCLOUD_TOKEN="$(sed -n 's/^<hcloud-token-name>=//p' <cloud-env-file> | he
 ./build-talos-snapshot.sh v<TARGET_VERSION>
 ```
 
-> **Known issue:** A Talos snapshot that `hcloud-upload-image` builds does not always boot on Hetzner Cloud. If the snapshot for the target version does not boot, bootstrap from an older snapshot that boots. Then upgrade the nodes in place. Skip this step if the target version snapshot is known to be incompatible.
+> **Note:** If a new node does not start from the snapshot, examine its machine config. Talos 1.12 and later reject a generated config that also sets `machine.network.hostname`. Remove that field. See [Talos Snapshot Boot Failure](../../../BEST-PRACTICES.md#talos-snapshot-boot-failure-with-hcloud-upload-image-v1121).
 
 ### Step 2: Upgrade Control Plane Nodes (One at a Time)
 
