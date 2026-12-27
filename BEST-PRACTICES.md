@@ -980,7 +980,7 @@ code -- that exit code is also how a genuinely failed deploy reports itself.
 
 ### Hetzner CSI Driver Does Not Support VolumeSnapshots
 
-**Status:** Blocked by upstream - a file-level backup takes the place of snapshots
+**Status:** Blocked by upstream - selected pods have an opt-in file-level backup instead
 
 **Problem:** The Hetzner Cloud CSI driver does not implement the `ControllerCreateSnapshot` capability required for Kubernetes VolumeSnapshots. This is a missing feature in the driver, not a configuration issue.
 
@@ -992,13 +992,15 @@ code -- that exit code is also how a genuinely failed deploy reports itself.
 **Current state:**
 - VolumeSnapshot CRDs and snapshot-controller are installed (for future compatibility)
 - Velero schedules have `snapshotVolumes: false`
-- Volume data is backed up file by file (Velero fs-backup), but only for pods that carry the annotation `backup.velero.io/backup-volumes`: the databases and OpenBao, as ADR-0020 lists them. The PostgreSQL pods run `pg_dump` first, through a Velero hook
-- For every other volume only the Kubernetes objects are backed up, not the data
+- Velero is configured to back up volume data file by file (fs-backup), but only for pods that carry the annotation `backup.velero.io/backup-volumes`. ADR-0020 lists them: the PostgreSQL databases, with a hook that runs `pg_dump` first, and OpenBao
+- The data of every other volume is in no Velero backup; at most its Kubernetes objects are
 
 **Workarounds:**
 1. **Application-level backups** - Use pg_dump, mysqldump, or similar tools for databases
-2. **Velero fs-backup** - File-level backup using Kopia/Restic (requires pod annotations); this is the one in use
+2. **Velero fs-backup** - File-level backup using Kopia/Restic (requires pod annotations)
 3. **OpenEBS LVM** - Add LVM layer on top of Hetzner volumes for local snapshot support
+
+The configuration uses the first two together.
 
 **References:**
 - [hetznercloud/csi-driver#849](https://github.com/hetznercloud/csi-driver/issues/849) - Feature request (opened Jan 2025, no timeline)
@@ -1006,11 +1008,11 @@ code -- that exit code is also how a genuinely failed deploy reports itself.
 
 ### Talos Snapshot Boot Failure with hcloud-upload-image (v1.12.1+)
 
-**Status:** Solved on 2026-06-10 - leave the static hostname out of the machine config
+**Status:** Solved on 2026-06-10 - leave `machine.network.hostname` out of the machine config
 
-**Problem:** A new node from a Talos v1.12.1 snapshot does not start on Hetzner Cloud. The server runs, but port 50000 refuses the connection, and the node restarts again and again. A snapshot of an older release (from the v1.9 line) starts.
+**Problem:** A new node from a Talos v1.12.1 snapshot does not start on Hetzner Cloud. The server runs, but port 50000 refuses the connection, and the node restarts again and again. With a snapshot of an older release (from the v1.9 line) the node starts.
 
-**Cause:** The machine config sets `machine.network.hostname`. From Talos 1.12 on, a generated config also holds a `HostnameConfig` document, and Talos rejects a config that has both (`static hostname is already set in v1alpha1 config`). The snapshot and `hcloud-upload-image` are not at fault.
+**Cause:** The machine config sets `machine.network.hostname`. From Talos 1.12 on, a generated config also holds a `HostnameConfig` document, and Talos rejects a config that has both (`static hostname is already set in v1alpha1 config`). The snapshot and `hcloud-upload-image` are not at fault. The older release started because `talos_version` selects the snapshot and also the version that the config is generated for, and a config for a version before 1.12 has no such document.
 
 **Solution:** Leave `machine.network.hostname` out. On Hetzner Cloud, Talos takes the hostname from the name of the server. A new node then starts directly from the snapshot of the target version; the detour through an older snapshot and in-place upgrades is not needed. To find the error before a server exists, run `talosctl validate --mode cloud --config <file>`.
 

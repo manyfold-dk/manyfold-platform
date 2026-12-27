@@ -120,7 +120,7 @@ curl -s -H "Authorization: Bearer $HCLOUD_TOKEN" \
 
 [hcloud-upload-image](https://github.com/apricote/hcloud-upload-image) downloads the Talos image from factory.talos.dev and creates a Hetzner snapshot with the labels that the `hcloud_image.talos` data source selects. This only needs to be done once per Talos version.
 
-> **Note:** Do not add `machine.network.hostname` to the config patches in `talos.tf`. From Talos 1.12 on, a new node with a static hostname does not start from its snapshot. See [Talos Snapshot Boot Failure](../../../../BEST-PRACTICES.md#talos-snapshot-boot-failure-with-hcloud-upload-image-v1121).
+> **Note:** Do not add `machine.network.hostname` to the config patches in `talos.tf`. From Talos 1.12 on, a new node whose generated config also sets that field does not start. See [Talos Snapshot Boot Failure](../../../../BEST-PRACTICES.md#talos-snapshot-boot-failure-with-hcloud-upload-image-v1121).
 
 ### 4. Initialize OpenTofu
 
