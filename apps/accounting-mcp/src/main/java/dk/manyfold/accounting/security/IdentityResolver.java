@@ -14,7 +14,8 @@ import org.eclipse.microprofile.jwt.JsonWebToken;
  * operator-owned capability roles that authorize the passthrough, the writes and the counts. This
  * is a standalone MCP service (no product SPA), so unlike a product portal there is no {@code user
  * < editor < admin} hierarchy -- only the flat {@code integration-reader}, {@code
- * integration-writer} and {@code accounting-counts-reader} realm roles matter.
+ * integration-writer}, {@code accounting-counts-reader} and {@code accounting-purchase-booker}
+ * realm roles matter.
  *
  * <p>Auth wiring is profile-dependent (see application.properties):
  *
@@ -49,6 +50,14 @@ public class IdentityResolver {
    * the read passthrough nor a write. Holding another role here does not imply it.
    */
   public static final String ACCOUNTING_COUNTS_READER = "accounting-counts-reader";
+
+  /**
+   * Operator-owned Keycloak realm role for a program that books receipts: it drafts and books
+   * purchases within the rules of {@link
+   * dk.manyfold.accounting.integrations.dinero.PurchaseBooker}, and nothing else. {@link
+   * #INTEGRATION_WRITER} lifts those rules, so one caller never needs both.
+   */
+  public static final String ACCOUNTING_PURCHASE_BOOKER = "accounting-purchase-booker";
 
   /** The audit subject of an unauthenticated caller. */
   public static final String ANONYMOUS = "anonymous";
@@ -117,11 +126,12 @@ public class IdentityResolver {
    * the role.
    */
   public Profile requireIntegrationReader() {
-    Profile pr = current();
-    if (hasRole(INTEGRATION_READER)) {
-      return pr;
-    }
-    throw new ForbiddenException(INTEGRATION_READER + " role required");
+    return require(INTEGRATION_READER);
+  }
+
+  /** As {@link #requireIntegrationReader()}, for a read the purchase role opens too. */
+  public Profile requireIntegrationReaderOrPurchaseBooker() {
+    return require(INTEGRATION_READER, ACCOUNTING_PURCHASE_BOOKER);
   }
 
   /**
@@ -129,11 +139,12 @@ public class IdentityResolver {
    * write/booking operations (ADR-0043). Same shape as {@link #requireIntegrationReader()}.
    */
   public Profile requireIntegrationWriter() {
-    Profile pr = current();
-    if (hasRole(INTEGRATION_WRITER)) {
-      return pr;
-    }
-    throw new ForbiddenException(INTEGRATION_WRITER + " role required");
+    return require(INTEGRATION_WRITER);
+  }
+
+  /** As {@link #requireIntegrationWriter()}, for a write the purchase role opens too. */
+  public Profile requireIntegrationWriterOrPurchaseBooker() {
+    return require(INTEGRATION_WRITER, ACCOUNTING_PURCHASE_BOOKER);
   }
 
   /**
@@ -141,14 +152,17 @@ public class IdentityResolver {
    * #requireIntegrationReader()}.
    */
   public Profile requireAccountingCountsReader() {
-    Profile pr = current();
-    if (hasRole(ACCOUNTING_COUNTS_READER)) {
-      return pr;
-    }
-    throw new ForbiddenException(ACCOUNTING_COUNTS_READER + " role required");
+    return require(ACCOUNTING_COUNTS_READER);
   }
 
-  private boolean hasRole(String role) {
-    return identity != null && !identity.isAnonymous() && identity.getRoles().contains(role);
+  /** The caller, holding at least one of {@code roles}; else 401 or 403. */
+  private Profile require(String... roles) {
+    Profile caller = current();
+    for (String role : roles) {
+      if (caller.roles().contains(role)) {
+        return caller;
+      }
+    }
+    throw new ForbiddenException(String.join(" or ", roles) + " role required");
   }
 }

@@ -1,6 +1,7 @@
 package dk.manyfold.accounting.integrations.model;
 
 import io.quarkus.hibernate.orm.panache.PanacheEntityBase;
+import io.quarkus.narayana.jta.QuarkusTransaction;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -72,4 +73,18 @@ public class IntegrationWrite extends PanacheEntityBase {
 
   @Column(name = "updated_at", nullable = false)
   public Instant updatedAt = Instant.now();
+
+  /** Whether {@code actor} made {@code vendorId} with a recorded success of {@code operation}. */
+  public static boolean succeeded(String vendor, String operation, String vendorId, String actor) {
+    return QuarkusTransaction.requiringNew()
+        .call(() ->
+            count(
+                    "vendor=?1 and operation=?2 and vendorId=?3 and actor=?4 and status=?5",
+                    vendor,
+                    operation,
+                    vendorId,
+                    actor,
+                    IntegrationWriteStatus.SUCCESS)
+                > 0);
+  }
 }

@@ -1,5 +1,6 @@
 package dk.manyfold.accounting.integrations;
 
+import dk.manyfold.accounting.integrations.dinero.PurchaseBooker;
 import dk.manyfold.accounting.security.IdentityResolver;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Instance;
@@ -16,7 +17,8 @@ import java.util.Set;
  *
  * <ul>
  *   <li><b>Role gate</b> -- {@link IdentityResolver#requireIntegrationReader()} (the operator-owned
- *       {@code integration-reader} realm role; honours the dev stub). One role-resolution path.
+ *       {@code integration-reader} realm role; honours the dev stub). One role-resolution path. The
+ *       purchase role opens the few reads of {@link PurchaseBooker#mayRead}.
  *   <li><b>Vendor allowlist</b> -- only a registered {@link VendorProxy} can be reached; an unknown
  *       {@code service} is rejected (404), never a default/guess.
  *   <li><b>Read-only</b> -- only GET/HEAD reach a vendor; any other method is rejected (405). The
@@ -72,7 +74,11 @@ public class IntegrationGateway {
     int status = 500;
     long bytes = 0;
     try {
-      identity.requireIntegrationReader();
+      if (PurchaseBooker.mayRead(svc, path)) {
+        identity.requireIntegrationReaderOrPurchaseBooker();
+      } else {
+        identity.requireIntegrationReader();
+      }
       if (!READ_METHODS.contains(method)) {
         throw new WebApplicationException("method not allowed: " + method, 405);
       }

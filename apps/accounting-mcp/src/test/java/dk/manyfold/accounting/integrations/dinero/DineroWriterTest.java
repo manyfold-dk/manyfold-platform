@@ -203,7 +203,10 @@ class DineroWriterTest {
             .willReturn(okJson(purchaseVoucher("100.00"))));
 
     assertEquals(
-        409, statusOf(() -> stubbedWriter().bookPurchaseVoucher(guid, new BigDecimal("99.00"))));
+        409,
+        statusOf(() ->
+            stubbedWriter()
+                .bookPurchaseVoucher(guid, new BigDecimal("99.00"), PurchaseRules.NONE)));
     wireMock.verify(
         0, postRequestedFor(urlEqualTo("/v1/" + ORG + "/vouchers/purchase/" + guid + "/book")));
   }
@@ -218,7 +221,8 @@ class DineroWriterTest {
         post(urlEqualTo("/v1/" + ORG + "/vouchers/purchase/" + guid + "/book"))
             .willReturn(okJson("{}")));
 
-    DineroWriter.Result result = stubbedWriter().bookPurchaseVoucher(guid, new BigDecimal("100.0"));
+    DineroWriter.Result result =
+        stubbedWriter().bookPurchaseVoucher(guid, new BigDecimal("100.0"), PurchaseRules.NONE);
 
     assertEquals(200, result.status());
     assertEquals(guid, result.id());
@@ -250,7 +254,7 @@ class DineroWriterTest {
             .willReturn(okJson(purchaseVoucher("15.24"))));
 
     DineroWriter.Result result =
-        stubbedWriter().createPurchaseVoucher(body, new BigDecimal("15.24"));
+        stubbedWriter().createPurchaseVoucher(body, new BigDecimal("15.24"), PurchaseRules.NONE);
 
     assertEquals(guid, result.id());
     wireMock.verify(
@@ -277,7 +281,9 @@ class DineroWriterTest {
         statusOf(() ->
             stubbedWriter()
                 .createPurchaseVoucher(
-                    json("{\"PurchaseType\":\"credit\"}"), new BigDecimal("15.24"))));
+                    json("{\"PurchaseType\":\"credit\"}"),
+                    new BigDecimal("15.24"),
+                    PurchaseRules.NONE)));
     // Dinero's voucher DELETE demands the entity Timestamp in the body (an empty-body DELETE is
     // rejected 400), so the guard must send the read-back draft's Timestamp.
     wireMock.verify(
@@ -307,7 +313,9 @@ class DineroWriterTest {
             () ->
                 stubbedWriter()
                     .createPurchaseVoucher(
-                        json("{\"PurchaseType\":\"credit\"}"), new BigDecimal("15.24")));
+                        json("{\"PurchaseType\":\"credit\"}"),
+                        new BigDecimal("15.24"),
+                        PurchaseRules.NONE));
     assertEquals(null, e.vendorStatus()); // no vendor response to record
     assertTrue(e.getMessage().contains("could NOT be deleted"));
   }
@@ -378,7 +386,8 @@ class DineroWriterTest {
             stubbedWriter()
                 .createPurchaseVoucher(
                     json("{\"PurchaseType\":\"cash\",\"PaymentDate\":\"2026-02-06\"}"),
-                    new BigDecimal("136.00"))));
+                    new BigDecimal("136.00"),
+                    PurchaseRules.NONE)));
     wireMock.verify(0, postRequestedFor(urlEqualTo("/v1.2/" + ORG + "/vouchers/purchase")));
   }
 
@@ -390,7 +399,8 @@ class DineroWriterTest {
             stubbedWriter()
                 .createPurchaseVoucher(
                     json("{\"PurchaseType\":\"cash\",\"CurrencyKey\":\"EUR\"}"),
-                    new BigDecimal("136.00"))));
+                    new BigDecimal("136.00"),
+                    PurchaseRules.NONE)));
     wireMock.verify(0, postRequestedFor(urlEqualTo("/v1.2/" + ORG + "/vouchers/purchase")));
   }
 
@@ -412,7 +422,8 @@ class DineroWriterTest {
         stubbedWriter()
             .createPurchaseVoucher(
                 json("{\"PurchaseType\":\"credit\",\"PaymentDate\":\"2026-02-16\"}"),
-                new BigDecimal("15.24"));
+                new BigDecimal("15.24"),
+                PurchaseRules.NONE);
 
     assertEquals(guid, result.id());
   }
@@ -445,7 +456,9 @@ class DineroWriterTest {
             () ->
                 stubbedWriter()
                     .createPurchaseVoucher(
-                        json("{\"PurchaseType\":\"credit\"}"), new BigDecimal("136.00")));
+                        json("{\"PurchaseType\":\"credit\"}"),
+                        new BigDecimal("136.00"),
+                        PurchaseRules.NONE));
 
     assertEquals(400, thrown.upstreamStatus());
     assertEquals(502, thrown.getResponse().getStatus(), "client-facing status stays 502");
@@ -500,7 +513,9 @@ class DineroWriterTest {
             () ->
                 stubbedWriter()
                     .createPurchaseVoucher(
-                        json("{\"PurchaseType\":\"credit\"}"), new BigDecimal("136.00")));
+                        json("{\"PurchaseType\":\"credit\"}"),
+                        new BigDecimal("136.00"),
+                        PurchaseRules.NONE));
 
     assertEquals(403, thrown.upstreamStatus());
     assertEquals("Din konto mangler abonnement", thrown.vendorDetail());
@@ -523,7 +538,9 @@ class DineroWriterTest {
             () ->
                 stubbedWriter()
                     .createPurchaseVoucher(
-                        json("{\"PurchaseType\":\"credit\"}"), new BigDecimal("136.00")));
+                        json("{\"PurchaseType\":\"credit\"}"),
+                        new BigDecimal("136.00"),
+                        PurchaseRules.NONE));
 
     assertEquals(502, thrown.upstreamStatus());
     assertNull(thrown.vendorDetail());
@@ -609,7 +626,9 @@ class DineroWriterTest {
             () ->
                 stubbedWriter()
                     .createPurchaseVoucher(
-                        json("{\"PurchaseType\":\"credit\"}"), new BigDecimal("15.24")));
+                        json("{\"PurchaseType\":\"credit\"}"),
+                        new BigDecimal("15.24"),
+                        PurchaseRules.NONE));
     assertTrue(e.getMessage().contains(guid));
   }
 
@@ -649,7 +668,9 @@ class DineroWriterTest {
     GuardrailException e =
         assertThrows(
             GuardrailException.class,
-            () -> stubbedWriter().bookPurchaseVoucher(guid, new BigDecimal("100.00")));
+            () ->
+                stubbedWriter()
+                    .bookPurchaseVoucher(guid, new BigDecimal("100.00"), PurchaseRules.NONE));
 
     assertEquals(502, e.getResponse().getStatus());
     assertTrue(e.getMessage().contains("invalid JSON"));
@@ -668,7 +689,9 @@ class DineroWriterTest {
     VendorWriteException e =
         assertThrows(
             VendorWriteException.class,
-            () -> stubbedWriter().bookPurchaseVoucher(guid, new BigDecimal("100.00")));
+            () ->
+                stubbedWriter()
+                    .bookPurchaseVoucher(guid, new BigDecimal("100.00"), PurchaseRules.NONE));
 
     assertEquals(404, e.upstreamStatus());
   }

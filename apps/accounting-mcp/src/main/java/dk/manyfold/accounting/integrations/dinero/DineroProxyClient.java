@@ -12,6 +12,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.net.URI;
 import java.util.Optional;
+import java.util.regex.Pattern;
 
 /**
  * Credential-injecting, host-pinned outbound half of the Dinero passthrough (ADR-0043). Pins the
@@ -28,6 +29,8 @@ import java.util.Optional;
 public class DineroProxyClient implements VendorProxy {
 
   public static final String VENDOR = "dinero";
+
+  private static final Pattern FILE_DOWNLOAD = Pattern.compile("/v1/[^/]+/files/[^/]+$");
 
   private final DineroConfig config;
   private final DineroTokenProvider tokens;
@@ -73,11 +76,17 @@ public class DineroProxyClient implements VendorProxy {
             .target(target)
             .request()
             .header("Authorization", "Bearer " + bearer)
-            .header("Accept", MediaType.APPLICATION_JSON)
+            .header(
+                "Accept", isFileDownload(target) ? MediaType.WILDCARD : MediaType.APPLICATION_JSON)
             .method(method)) {
       byte[] body = readCapped(upstream);
       return new ProxyResult(upstream.getStatus(), upstream.getMediaType(), body);
     }
+  }
+
+  /** One archived file ({@code /files/{fileGuid}}), the only read whose answer is never JSON. */
+  private static boolean isFileDownload(URI target) {
+    return FILE_DOWNLOAD.matcher(target.getPath()).find();
   }
 
   /**

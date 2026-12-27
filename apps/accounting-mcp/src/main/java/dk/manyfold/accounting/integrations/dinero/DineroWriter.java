@@ -3,6 +3,7 @@ package dk.manyfold.accounting.integrations.dinero;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import dk.manyfold.accounting.integrations.FileSignature;
 import dk.manyfold.accounting.integrations.GuardrailException;
 import dk.manyfold.accounting.integrations.VendorOutcomeUnknownException;
 import dk.manyfold.accounting.integrations.VendorWriteException;
@@ -35,9 +36,9 @@ import java.util.regex.Pattern;
  * bound to exactly one Dinero endpoint + method; the agent supplies the documented Dinero request
  * body (validated for the envelope, not re-modelled field by field) plus, for the irreversible
  * booking operations, an {@code expectedTotal} the writer checks against the live document total
- * before posting. The cross-cutting envelope (integration-writer gate, idempotency ledger, audit)
- * lives once in {@link dk.manyfold.accounting.integrations.IntegrationWriteExecutor}. Inert (503)
- * until creds present.
+ * before posting. The cross-cutting envelope (role gate, idempotency ledger, audit) lives once in
+ * {@link dk.manyfold.accounting.integrations.IntegrationWriteExecutor}. Inert (503) until creds
+ * present.
  */
 @ApplicationScoped
 public class DineroWriter implements VendorWriter {
@@ -158,10 +159,12 @@ public class DineroWriter implements VendorWriter {
    * Guid proves nothing about the amounts. The writer therefore reads the created draft back and
    * compares its own-currency {@code VoucherTotals} {@code Type=Total} against {@code
    * expectedTotal}; on mismatch it deletes the draft (never stranding a wrong-value draft) and
-   * throws 409 naming both amounts.
+   * throws 409 naming both amounts. A draft the caller's {@code rules} refuse goes the same way.
    */
-  public Result createPurchaseVoucher(JsonNode body, BigDecimal expectedTotal) {
+  public Result createPurchaseVoucher(
+      JsonNode body, BigDecimal expectedTotal, PurchaseRules rules) {
     requireConsistentPurchaseType(body);
+    rules.checkRequest(body, expectedTotal);
     Result created = post("v1.2/" + org() + "/vouchers/purchase", body, "Guid");
     requireGuid(created.id());
     JsonNode draft;
@@ -197,6 +200,15 @@ public class DineroWriter implements VendorWriter {
               + currencySuffix,
           deletion,
           409);
+    }
+    try {
+      rules.checkDraft(draft, total);
+    } catch (GuardrailException refused) {
+      String deletion = deleteCreatedDraft(created.id(), text(draft, "Timestamp"));
+      WebApplicationException refusal =
+          refusalAfterCreate(refused.getMessage(), deletion, refused.getResponse().getStatus());
+      refusal.addSuppressed(refused);
+      throw refusal;
     }
     return created;
   }
@@ -292,10 +304,13 @@ public class DineroWriter implements VendorWriter {
 
   /**
    * Book a purchase-voucher draft. The live voucher supplies both the own-currency total and the
-   * optimistic-concurrency Timestamp required by Dinero's BookModel.
+   * optimistic-concurrency Timestamp required by Dinero's BookModel, so the draft that the caller's
+   * {@code rules} passed is the one that is booked.
    */
-  public Result bookPurchaseVoucher(String voucherGuid, BigDecimal expectedTotal) {
+  public Result bookPurchaseVoucher(
+      String voucherGuid, BigDecimal expectedTotal, PurchaseRules rules) {
     requireGuid(voucherGuid);
+    rules.checkOwner(voucherGuid);
     JsonNode draft = getJson("v1/" + org() + "/vouchers/purchase/" + voucherGuid);
     BigDecimal total = purchaseVoucherTotal(draft);
     if (total == null) {
@@ -314,6 +329,7 @@ public class DineroWriter implements VendorWriter {
               + " -- refusing to book",
           409);
     }
+    rules.checkDraft(draft, total);
     String timestamp = text(draft, "Timestamp");
     if (timestamp == null) {
       throw new GuardrailException("could not read purchase voucher Timestamp before booking", 502);
@@ -634,12 +650,12 @@ public class DineroWriter implements VendorWriter {
     return uri;
   }
 
-  private static BigDecimal decimal(JsonNode node, String field) {
+  static BigDecimal decimal(JsonNode node, String field) {
     JsonNode v = node == null ? null : node.get(field);
     return v == null || !v.isNumber() ? null : v.decimalValue();
   }
 
-  private static String text(JsonNode node, String field) {
+  static String text(JsonNode node, String field) {
     JsonNode v = node == null ? null : node.get(field);
     return v == null || v.isNull() ? null : v.asText();
   }
@@ -660,28 +676,9 @@ public class DineroWriter implements VendorWriter {
 
   /** Detect the safe upload media type from magic bytes, never from caller metadata. */
   public static String detectContentType(byte[] content) {
-    if (startsWith(content, 0x25, 0x50, 0x44, 0x46)) {
-      return "application/pdf";
-    }
-    if (startsWith(content, 0x89, 0x50, 0x4E, 0x47)) {
-      return "image/png";
-    }
-    if (startsWith(content, 0xFF, 0xD8, 0xFF)) {
-      return "image/jpeg";
-    }
-    throw new GuardrailException("file magic bytes must identify PDF, PNG, or JPEG", 400);
-  }
-
-  private static boolean startsWith(byte[] content, int... prefix) {
-    if (content == null || content.length < prefix.length) {
-      return false;
-    }
-    for (int i = 0; i < prefix.length; i++) {
-      if ((content[i] & 0xFF) != prefix[i]) {
-        return false;
-      }
-    }
-    return true;
+    return FileSignature.contentType(content)
+        .orElseThrow(
+            () -> new GuardrailException("file magic bytes must identify PDF, PNG, or JPEG", 400));
   }
 
   private static void validateFileName(String fileName) {

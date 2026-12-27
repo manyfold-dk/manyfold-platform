@@ -11,6 +11,7 @@ import dk.manyfold.accounting.integrations.IntegrationWriteExecutor.WriteResult;
 import dk.manyfold.accounting.integrations.IntegrationWriteKeys;
 import dk.manyfold.accounting.integrations.VendorWriteException;
 import dk.manyfold.accounting.integrations.dinero.DineroWriter;
+import dk.manyfold.accounting.integrations.dinero.PurchaseBooker;
 import dk.manyfold.accounting.security.IdentityResolver;
 import io.quarkiverse.mcp.server.Tool;
 import io.quarkiverse.mcp.server.ToolArg;
@@ -41,6 +42,7 @@ public class IntegrationWriteMcpTool {
 
   @Inject IntegrationWriteExecutor executor;
   @Inject DineroWriter dinero;
+  @Inject PurchaseBooker purchaseBooker;
   @Inject ObjectMapper mapper;
 
   record WriteResponse(String vendorId, boolean deduplicated) {}
@@ -149,6 +151,7 @@ public class IntegrationWriteMcpTool {
         () -> toResult(dinero.bookInvoice(invoiceGuid, total)));
   }
 
+  @RolesAllowed({IdentityResolver.INTEGRATION_WRITER, IdentityResolver.ACCOUNTING_PURCHASE_BOOKER})
   @Tool(
       name = "dinero_create_purchase_voucher",
       description =
@@ -221,9 +224,10 @@ public class IntegrationWriteMcpTool {
         idempotencyKey,
         hash,
         summary,
-        () -> toResult(dinero.createPurchaseVoucher(node, total)));
+        () -> toResult(dinero.createPurchaseVoucher(node, total, purchaseBooker.forCaller())));
   }
 
+  @RolesAllowed({IdentityResolver.INTEGRATION_WRITER, IdentityResolver.ACCOUNTING_PURCHASE_BOOKER})
   @Tool(
       name = "dinero_book_purchase_voucher",
       description =
@@ -259,7 +263,7 @@ public class IntegrationWriteMcpTool {
         idempotencyKey,
         hash,
         summary,
-        () -> toResult(dinero.bookPurchaseVoucher(voucherGuid, total)));
+        () -> toResult(dinero.bookPurchaseVoucher(voucherGuid, total, purchaseBooker.forCaller())));
   }
 
   @Tool(
@@ -371,7 +375,12 @@ public class IntegrationWriteMcpTool {
 
   /**
    * Run the action through the executor and serialize the outcome; map failures to a tool error.
+   *
+   * <p>Not private, so the security interceptor sees the tools' own call of it: without its own
+   * roles it would carry the class-level one and refuse the purchase role that the tool let in. The
+   * executor then gates the operation.
    */
+  @RolesAllowed({IdentityResolver.INTEGRATION_WRITER, IdentityResolver.ACCOUNTING_PURCHASE_BOOKER})
   String run(
       String vendor, String op, String key, String hash, String summary, WriteAction action) {
     try {
@@ -479,7 +488,7 @@ public class IntegrationWriteMcpTool {
   }
 
   /** SHA-256 over the JSON-canonicalized inputs (so a pipe in a value cannot merge fields). */
-  String hash(String prefix, String... values) {
+  private String hash(String prefix, String... values) {
     List<String> canonical = new ArrayList<>();
     canonical.add(prefix);
     for (String v : values) {
