@@ -2,6 +2,7 @@ package dk.manyfold.accounting.integrations.mcp;
 
 import dk.manyfold.accounting.integrations.IntegrationGateway;
 import dk.manyfold.accounting.integrations.ProxyResult;
+import io.quarkiverse.mcp.server.Content;
 import io.quarkiverse.mcp.server.Tool;
 import io.quarkiverse.mcp.server.ToolArg;
 import io.quarkiverse.mcp.server.ToolCallException;
@@ -32,6 +33,8 @@ public class IntegrationMcpTool {
       description =
           "Read-only GET against an accounting API of the configured organisation. The service "
               + "injects the vendor credentials server-side and returns the upstream JSON verbatim. "
+              + "A file comes back whole, as base64 with its content type: a picture as image "
+              + "content, any other file as an embedded resource. "
               + "Supply 'service' (the vendor key: \"dinero\" or \"economic\"), 'path' (the "
               + "upstream sub-path only, no scheme or host), and an optional 'query' (raw query "
               + "string for pagination/filters, passed through verbatim). "
@@ -40,7 +43,10 @@ public class IntegrationMcpTool {
               + "need the id itself. Examples: path \"v1/organizations\"; path "
               + "\"v1/{organizationId}/accountingyears\"; path "
               + "\"v1/{organizationId}/2024/reports/saldo\" (saldobalance); path "
-              + "\"v1/{organizationId}/entries\" with query \"fromDate=2024-01-01&toDate=2024-12-31\". "
+              + "\"v1/{organizationId}/entries\" with query "
+              + "\"fromDate=2024-01-01&toDate=2024-12-31\"; path "
+              + "\"v1/{organizationId}/files/{fileGuid}\" (one archived file, its real FileGuid in "
+              + "place of {fileGuid}). "
               + "e-conomic (service \"economic\"): read only. Nothing in the path is substituted: "
               + "put the real value in place of {year} or {journalNumber}, taken from a list call "
               + "first. It pages with query \"skippages=0&pagesize=100\". Examples: path "
@@ -50,7 +56,7 @@ public class IntegrationMcpTool {
               + "Reporting only -- writes are separate named tools, for Dinero only.",
       annotations =
           @Tool.Annotations(readOnlyHint = true, destructiveHint = false, openWorldHint = true))
-  public String integrationGet(
+  public Content integrationGet(
       @ToolArg(
               name = "service",
               description = "Integration vendor key: \"dinero\" or \"economic\".")
@@ -88,7 +94,7 @@ public class IntegrationMcpTool {
           "integration_get %s/%s -> upstream HTTP %d%s"
               .formatted(service, path, res.status(), bodySnippet(res.body())));
     }
-    return res.body() == null ? "" : new String(res.body(), StandardCharsets.UTF_8);
+    return UpstreamContent.of(service, path, res);
   }
 
   /** A trimmed, length-capped rendering of an upstream error body for the tool error message. */

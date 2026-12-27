@@ -3,6 +3,7 @@ package dk.manyfold.accounting.integrations.dinero;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import dk.manyfold.accounting.integrations.FileSignature;
 import dk.manyfold.accounting.integrations.GuardrailException;
 import dk.manyfold.accounting.integrations.VendorOutcomeUnknownException;
 import dk.manyfold.accounting.integrations.VendorWriteException;
@@ -660,28 +661,9 @@ public class DineroWriter implements VendorWriter {
 
   /** Detect the safe upload media type from magic bytes, never from caller metadata. */
   public static String detectContentType(byte[] content) {
-    if (startsWith(content, 0x25, 0x50, 0x44, 0x46)) {
-      return "application/pdf";
-    }
-    if (startsWith(content, 0x89, 0x50, 0x4E, 0x47)) {
-      return "image/png";
-    }
-    if (startsWith(content, 0xFF, 0xD8, 0xFF)) {
-      return "image/jpeg";
-    }
-    throw new GuardrailException("file magic bytes must identify PDF, PNG, or JPEG", 400);
-  }
-
-  private static boolean startsWith(byte[] content, int... prefix) {
-    if (content == null || content.length < prefix.length) {
-      return false;
-    }
-    for (int i = 0; i < prefix.length; i++) {
-      if ((content[i] & 0xFF) != prefix[i]) {
-        return false;
-      }
-    }
-    return true;
+    return FileSignature.contentType(content)
+        .orElseThrow(
+            () -> new GuardrailException("file magic bytes must identify PDF, PNG, or JPEG", 400));
   }
 
   private static void validateFileName(String fileName) {
