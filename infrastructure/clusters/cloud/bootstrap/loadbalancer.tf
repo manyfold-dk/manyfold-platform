@@ -91,8 +91,8 @@ resource "cloudflare_dns_record" "api" {
 # DNS Records for Ingress
 # -----------------------------------------------------------------------------
 # NOTE: Wildcard and root DNS records are now managed by External-DNS in the cluster.
-# External-DNS creates explicit A records for each Ingress resource, pointing to
-# the Hetzner Cloud load balancer (managed by CCM via ingress-nginx service).
+# External-DNS creates explicit A records for each HTTPRoute on the Cilium Gateway,
+# pointing to the Hetzner Cloud load balancer (managed by CCM via the Gateway's service).
 #
 # This approach:
 # - Prevents internal hostnames (under var.internal_subdomain) from being exposed

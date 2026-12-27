@@ -56,8 +56,6 @@ Type these prefixes in your prompt:
 | Command | Action |
 |---------|--------|
 | `/handoff` | Generate session handoff document (dx plugin) |
-| `/k8s-status` | Quick cluster health check |
-| `/deploy` | Deploy a change to the cloud cluster (pull request, merge, ArgoCD sync) |
 
 ## Thinking Modes
 

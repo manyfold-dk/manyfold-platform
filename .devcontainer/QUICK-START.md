@@ -91,14 +91,12 @@ Access at: `http://localhost:<port>`
 
 ### Claude CLI
 
-Your Claude CLI authentication is automatically shared from your Mac to the container. You **won't need to re-authenticate** each time.
+The container keeps its own Claude CLI sign-in in the `claude-config` volume; the sign-in on your Mac is not shared with it. The volume survives rebuilds, so you **won't need to re-authenticate** each time.
 
-**First time setup** (if you haven't authenticated on your Mac yet):
+**First time setup**:
 ```bash
-# On your Mac (outside container)
-claude config
-
-# Now it's available inside the container automatically!
+# Inside the container: start Claude and follow the sign-in prompt
+claude
 ```
 
 ### Git Configuration

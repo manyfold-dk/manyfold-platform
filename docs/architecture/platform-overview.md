@@ -63,7 +63,7 @@ C4Context
 | **Manyfold Platform** | The cloud Kubernetes cluster with GitOps delivery |
 | **GitHub** | Hosts source code and pull requests; GitHub Actions builds and tests the application images; ArgoCD syncs manifests from here |
 | **GitHub Container Registry** | Stores the application images that GitHub Actions builds |
-| **Docker Hub** | Source for base images (Maven, Node.js, Alpine, nginx) |
+| **Docker Hub** | Source for base images (Maven, Node.js, Alpine) |
 | **Quay.io** | Source for runtime images (Quarkus) |
 
 ---
@@ -82,8 +82,7 @@ C4Container
         Container(ingress, "Gateway", "Cilium Gateway API", "Routes HTTP traffic to services via HTTPRoutes")
 
         System_Boundary(apps_ns, "Namespace: website") {
-            Container(frontend, "Frontend", "Vue 3, nginx", "Static SPA serving the web UI")
-            Container(backend, "Backend API", "Java 25, Quarkus", "REST API with business logic")
+            Container(backend, "Backend", "Java 25, Quarkus", "REST API with business logic; serves the built Vue 3 web UI")
         }
 
         System_Boundary(argocd_ns, "Namespace: argocd") {
@@ -95,10 +94,7 @@ C4Container
     System_Ext(ghcr, "GitHub Container Registry", "Application images")
 
     Rel(dev, ingress, "HTTPS requests", "443")
-    Rel(ingress, frontend, "/*", "HTTP")
-    Rel(ingress, backend, "/api/*", "HTTP")
-
-    Rel(frontend, backend, "API calls", "/api/v1/*")
+    Rel(ingress, backend, "/*", "HTTP")
 
     Rel(dev, github, "Opens pull requests")
     Rel(github, ghcr, "Pushes images")
@@ -110,8 +106,7 @@ C4Container
 | Container | Technology | Purpose |
 |-----------|------------|---------|
 | **Gateway** | Cilium Gateway API | Routes external HTTP traffic to internal services via HTTPRoutes |
-| **Frontend** | Vue 3 + nginx | Single-page application serving the web interface |
-| **Backend API** | Java 25 + Quarkus | REST API providing business logic and data access |
+| **Backend** | Java 25 + Quarkus, Vue 3 | REST API providing business logic and data access; serves the built single-page web interface from the same image |
 | **ArgoCD** | ArgoCD v3 | GitOps controller that syncs Kubernetes manifests from Git |
 | **GitHub Actions** | `*-blacksmith.yml` workflows | Builds and tests the application images, pushes them to GitHub Container Registry, commits the new image tags |
 
@@ -169,7 +164,6 @@ flowchart TB
         end
 
         subgraph "Application Layer"
-            Frontend[frontend-service<br/>:80]
             Proxy[oauth2-proxy]
             Backend[backend-service<br/>:8080]
         end
@@ -178,10 +172,7 @@ flowchart TB
     User -->|"HTTPS"| Ingress
     Ingress -->|"/ and /api/*"| Proxy
     Ingress -->|"/health"| Backend
-    Proxy --> Frontend
     Proxy --> Backend
-
-    Frontend -.->|"fetch /api/v1/*"| Backend
 ```
 
 ---
@@ -192,7 +183,6 @@ flowchart TB
 flowchart TB
     subgraph cluster["Cloud Cluster"]
         subgraph ns_website["website"]
-            fe[frontend]
             be[backend]
         end
 
@@ -226,8 +216,7 @@ C4Container
 
     System_Boundary(cluster, "Cloud Cluster") {
         Container(ingress, "Gateway", "Cilium Gateway API", "HTTP routing via HTTPRoutes")
-        Container(frontend, "Frontend", "Vue 3", "Web UI")
-        Container(backend, "Backend", "Quarkus", "API")
+        Container(backend, "Backend", "Quarkus", "Web UI and API")
 
         System_Boundary(networking, "Network Layer") {
             Container(cilium, "Cilium", "eBPF CNI", "Network policies + routing")
@@ -236,7 +225,6 @@ C4Container
     }
 
     Rel(cilium, hubble, "Flow data")
-    Rel(ingress, frontend, "HTTP")
     Rel(ingress, backend, "HTTP")
 ```
 
@@ -246,12 +234,11 @@ The platform includes a complete observability stack deployed via ArgoCD:
 
 | Component | Purpose | Access |
 |-----------|---------|--------|
-| **Prometheus** | Metrics collection and alerting | `https://prometheus.<domain>` (cloud) |
-| **Grafana** | Dashboards and visualization | `https://grafana.<domain>` (cloud) |
-| **Alertmanager** | Alert routing and notifications | `https://alertmanager.<domain>` (cloud) |
+| **Prometheus** | Metrics collection and alerting | Tailnet only |
+| **Grafana** | Dashboards and visualization | `https://<grafana-tailnet-host>` (tailnet only) |
+| **Alertmanager** | Alert routing and notifications | Tailnet only |
 | **Loki** | Log aggregation | Via Grafana Explore |
-| **Tempo** | Distributed tracing | Via Grafana Explore |
-| **Alloy** | Log and trace collection (DaemonSet) | Internal |
+| **Alloy** | Log collection (DaemonSet) | Internal |
 
 See [ADR-0013](../adr/0013-observability-stack.md) for architecture decisions.
 
@@ -263,9 +250,9 @@ The production environment runs on Hetzner Cloud with Talos Linux:
 
 ```
 Hetzner Cloud (one EU location)
-├── 3× small Control Plane nodes (Talos Linux)
+├── Control Plane nodes (Talos Linux)
 │   └── etcd, API server, scheduler, controller-manager
-├── 2× small Worker nodes (Talos Linux)
+├── Worker nodes (Talos Linux)
 │   └── Application workloads
 ├── Load Balancer
 │   └── Kubernetes API (6443)
@@ -290,14 +277,14 @@ Hetzner Cloud (one EU location)
 | Service | URL |
 |---------|-----|
 | Website | `https://<domain>` |
-| ArgoCD | `https://argocd.<domain>` |
-| Grafana | `https://grafana.<domain>` |
-| Prometheus | `https://prometheus.<domain>` |
-| Hubble | `https://hubble.<domain>` |
+| ArgoCD | `https://argocd.<domain>` (tailnet only; the webhook path is public) |
+| Grafana | `https://<grafana-tailnet-host>` (tailnet only) |
+| Prometheus, Alertmanager, Hubble | Tailnet only, see [ADR-0022](../adr/0022-remote-access-strategy.md#services-exposed-via-tailscale) |
 
-`<domain>` is the installation's domain. The server types, the location, the network CIDR and
-the other configured values are the installation's own; the cloud cluster's infrastructure notes
-in the instance repository hold them.
+`<domain>` is the installation's domain. The node counts, the server types, the location, the
+network CIDR and the other configured values are the installation's own, set by the variables of
+the [OpenTofu root](../../infrastructure/clusters/cloud/bootstrap/README.md#inputs); the cloud
+cluster's infrastructure notes in the instance repository hold them.
 
 ---
 

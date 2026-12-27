@@ -469,10 +469,10 @@ This will deploy (in order via sync waves):
 1. **cloud-secrets** (wave -4): Decrypts and creates Cloudflare API token secrets
 2. **hetzner-ccm** (wave -3): Hetzner Cloud Controller Manager
 3. **hetzner-csi** (wave -3): Hetzner CSI driver for volumes
-4. **ingress-nginx** (wave -2): Ingress controller
-5. **cert-manager** (wave -1): TLS certificate management (uses secrets)
-6. **external-dns** (wave -1): DNS record management (uses secrets)
-7. **registry** (wave 0): Pull-through cache registries with TLS
+4. **cilium-gateway** (wave -2): Cilium Gateway with its TLS listeners
+5. **registry** (wave -2): Pull-through cache registries with TLS
+6. **cert-manager** (wave -1): TLS certificate management (uses secrets)
+7. **external-dns** (wave -1): DNS record management (uses secrets)
 
 ### 7. Configure Slack Webhooks (Optional)
 
@@ -524,7 +524,7 @@ All applications should show `Synced` and `Healthy`.
 
 ### Access ArgoCD
 
-- **URL**: `https://argocd.<domain>` (after external-dns creates the record)
+- **URL**: `https://argocd.<domain>`, over the tailnet only (private admin gateway); the public route serves only the webhook path
 - **Username**: admin
 - **Password**: `./setup-argocd.sh password`
 
@@ -634,7 +634,7 @@ To add or modify registry mirrors:
 1. Update `talos.tf` with new mirror endpoints
 2. Run `tofu apply` to update machine configs (affects new servers only)
 3. For existing nodes, use `talosctl edit machineconfig` or `talosctl patch`
-4. Update `platform/resources/cloud/registry/` with new deployments/ingresses
+4. Update `platform/resources/cloud/registry/` with the new Deployment and its HTTPRoute, and add a listener for the new host to the Cilium Gateway
 5. ArgoCD will sync the new resources
 
 See [ADR 0008: Container Registry Strategy](../../../../docs/adr/0008-container-registry-strategy.md) for the full registry architecture.

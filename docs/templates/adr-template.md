@@ -5,7 +5,7 @@ To use this template:
 1. Copy to docs/adr/
 2. Rename to next number (e.g., 0020-topic-name.md)
 3. Fill in all sections
-4. Update docs/README.md ADR table
+4. Update the ADR table in docs/adr/README.md (in an instance repository: docs/README.md)
 5. Update ToC if adding new sections
 -->
 

@@ -18,7 +18,7 @@ This directory contains your shell configuration files that will be copied into 
 ## How It Works
 
 1. During container build, oh-my-zsh, Powerlevel10k, and zsh-autosuggestions are installed
-2. After container creation, `setup-shell.sh` copies these files to `/home/vscode/`
+2. The same build copies these files to `/home/vscode/` (the `COPY` steps in the `Dockerfile`)
 3. Your terminal in VS Code will use zsh with your custom configuration
 
 ## Updating Your Config

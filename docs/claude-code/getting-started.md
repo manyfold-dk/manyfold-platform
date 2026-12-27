@@ -126,7 +126,7 @@ claude plugin list | grep dx
 
 ### Skills not triggering
 
-Skills are guidance, not commands. They help Claude when you ask about related topics. Try being explicit: "Follow the cluster-verify skill to check the cluster."
+Skills are guidance, not commands. They help Claude when you ask about related topics. Try being explicit: "Follow the verification-loop skill to check this change."
 
 ## Next Steps
 

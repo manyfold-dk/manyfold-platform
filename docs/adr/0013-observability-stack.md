@@ -9,12 +9,16 @@
 - [Consequences](#consequences)
 - [Implementation](#implementation)
 - [Alternatives Considered](#alternatives-considered)
+- [Amendment 2026-12-27: Tempo removed, tailnet-only UIs](#amendment-2026-12-27-tempo-removed-tailnet-only-uis)
 - [Related Decisions](#related-decisions)
 - [References](#references)
 
 ## Status
 
 Accepted
+
+**Amended 2026-12-27:** Tempo is removed and the UIs are tailnet-only. See the
+[amendment of 2026-12-27](#amendment-2026-12-27-tempo-removed-tailnet-only-uis).
 
 ## Context
 
@@ -302,6 +306,18 @@ platform/
 - **Pros**: C-based (~15-30Mi), CNCF project, Loki output plugin, huge community
 - **Cons**: Same dual-DaemonSet problem as Vector, more complex config syntax
 - **Deferred**: Same reasoning as Vector — Alloy's unified collection wins at current scale.
+
+## Amendment 2026-12-27: Tempo removed, tailnet-only UIs
+
+The rest of the stack stands: Prometheus, Alertmanager, Grafana, Loki and Alloy.
+
+- **Tracing.** Tempo was removed, as decided on 2026-11-30. The platform stores no traces: the website backend
+  sends none, Grafana has no Tempo data source, and Alloy's trace pipeline is idle. The Helm values
+  in `platform/components/tempo/` stay in the repository; the reference installation does not
+  deploy them.
+- **Access.** Grafana, Prometheus and Alertmanager have no public address. They are reachable only
+  over the tailnet; see
+  [ADR-0022](0022-remote-access-strategy.md#services-exposed-via-tailscale).
 
 ## Related Decisions
 

@@ -21,11 +21,15 @@
 - [Consequences](#consequences)
   - [Positive](#positive)
   - [Negative](#negative)
+- [Amendment 2026-12-27: Renovate moved, Image Updater not deployed](#amendment-2026-12-27-renovate-moved-image-updater-not-deployed)
 - [References](#references)
 
 ## Status
 
 Accepted
+
+**Amended 2026-12-27:** Renovate runs from another namespace and path, and ArgoCD Image Updater is not deployed. See the
+[amendment of 2026-12-27](#amendment-2026-12-27-renovate-moved-image-updater-not-deployed).
 
 ## Context
 
@@ -284,6 +288,20 @@ finding. manyfold-platform adds the missing PR-time CI for exactly this reason (
 CI supply-chain hardening plan of 2026-06-12 (private), step S5); enrolling a new repo
 in the shared Renovate executor before it has PR-time CI is the same hazard. This amends, and
 does not supersede, the auto-merge decision recorded above.
+
+## Amendment 2026-12-27: Renovate moved, Image Updater not deployed
+
+The layered strategy stands. Two parts of the implementation above no longer describe the
+platform; the [dependency management guide](../guides/dependency-management.md) holds the current
+text on both.
+
+- **Renovate** runs in the `platform-renovate` namespace, from
+  `platform/resources/cloud/renovate/cronjob.yaml` in the instance repository, and is no longer
+  bound to the control plane nodes. The Tekton tree that held it, with the vendored Tekton release
+  that its configuration excluded, is deleted
+  ([ADR-0006's amendment of 2026-09-27](0006-cicd-tooling-selection.md#operational-amendment-2026-09-27-tekton-retired-from-the-repository)).
+- **ArgoCD Image Updater** (L5) is not deployed. The CI deploy jobs commit each new image tag to
+  Git, and ArgoCD syncs it.
 
 ## References
 
