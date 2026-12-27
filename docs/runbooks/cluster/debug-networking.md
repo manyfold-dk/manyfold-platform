@@ -28,7 +28,7 @@ Replace these placeholders with the values of your installation:
 | Placeholder | Value |
 |-------------|-------|
 | `<hubble-host>` | The hostname of the Hubble UI |
-| `<argocd-host>` | The public hostname of the ArgoCD UI |
+| `<argocd-host>` | The hostname of ArgoCD. The UI answers only on the tailnet. Only the webhook path is public |
 | `<domain>` | The apex domain of the installation |
 | `<public-ip>` | A public IP address that answers ping, for example a public DNS resolver |
 | `<api-load-balancer>` | The name of the Hetzner load balancer in front of the Kubernetes API |

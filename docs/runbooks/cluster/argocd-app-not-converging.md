@@ -100,7 +100,9 @@ the credential.
      <repo-creds-file> '["stringData"]["password"]'
    ```
 
-5. Commit and push the file **before** you apply it to the cluster.
+5. Commit the file. Merge it to `main` through a pull request
+   ([Publish a Change](../applications/deploy.md#publish-a-change)) **before** you apply it
+   to the cluster.
 
    > **CAUTION:** `cloud-secrets` has `selfHeal`. If you apply first, the
    > next sync writes the old token back from the previous Git HEAD. This

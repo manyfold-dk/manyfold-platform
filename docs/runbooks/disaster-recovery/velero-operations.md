@@ -409,7 +409,7 @@ Perform quarterly to validate backup and restore procedures:
 4. **Test application functionality:**
    ```bash
    # Port-forward and test (adjust based on application)
-   kubectl port-forward -n dr-drill-website svc/website-frontend 8080:80
+   kubectl port-forward -n dr-drill-website svc/website-backend 8080:8080
    curl localhost:8080
    ```
 

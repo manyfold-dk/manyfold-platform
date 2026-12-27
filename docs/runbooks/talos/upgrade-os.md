@@ -28,9 +28,9 @@ Replace these placeholders with the values of your installation:
 |---|---|
 | `<cloud-kubeconfig>` | The path of the kubeconfig file for the cloud cluster. |
 | `<cp-1-ip>`, `<cp-2-ip>`, `<cp-3-ip>` | The private IP addresses of the three control plane nodes. |
-| `<worker-1-ip>`, `<worker-2-ip>` | The private IP addresses of the worker nodes. |
+| `<worker-ip>` | The private IP address of a worker node. Do the worker step for every worker node. |
 | `<cp-1-name>`, `<cp-2-name>`, `<cp-3-name>` | The Kubernetes node names of the control plane nodes. |
-| `<worker-1-name>`, `<worker-2-name>` | The Kubernetes node names of the worker nodes. |
+| `<worker-name>` | The Kubernetes node name of that worker node. |
 | `<cp-public-ip>` | The public IP address of a control plane node. |
 | `<schematic-id>` | The Talos Image Factory schematic ID of the cluster. See [Finding the Correct Image](#finding-the-correct-image). |
 | `<TARGET_VERSION>` | The Talos version to upgrade to, without the `v` prefix. |
@@ -76,7 +76,11 @@ kubectl --kubeconfig <cloud-kubeconfig> get nodes -o wide
      --sort-by=.metadata.creationTimestamp | tail -3
    ```
 
-5. **Verify ArgoCD apps are synced**
+5. **Take an etcd snapshot of this hour**
+
+   Do [Creating a Backup](etcd-recovery.md#creating-a-backup). Keep the file outside the cluster. The snapshot contains every Secret of the cluster: protect it like a key.
+
+6. **Verify ArgoCD apps are synced**
    ```bash
    cd infrastructure/clusters/cloud/scripts
    ./setup-argocd.sh status
@@ -110,6 +114,8 @@ export HCLOUD_TOKEN="$(sed -n 's/^<hcloud-token-name>=//p' <cloud-env-file> | he
 
 ### Step 2: Upgrade Control Plane Nodes (One at a Time)
 
+> **Warning:** The commands in this runbook are for nodes that run Talos 1.8 or later. Those versions always keep the data of the node. If a node runs an older version now, add `--preserve` to each `talosctl upgrade` command. Without it, the upgrade erases the data of the node and removes a control plane node from etcd.
+
 Upgrade control plane nodes sequentially to maintain etcd quorum:
 
 ```bash
@@ -118,7 +124,7 @@ TARGET="v<TARGET_VERSION>"
 IMAGE="factory.talos.dev/installer/${SCHEMATIC}:${TARGET}"
 
 # Node 1
-talosctl upgrade --nodes <cp-1-ip> --image "${IMAGE}" --preserve
+talosctl upgrade --nodes <cp-1-ip> --image "${IMAGE}"
 
 # Wait for node to come back
 kubectl --kubeconfig <cloud-kubeconfig> wait \
@@ -132,29 +138,25 @@ Repeat the commands for cp-2 (`<cp-2-ip>`, `<cp-2-name>`). Then repeat the comma
 
 ### Step 3: Upgrade Worker Nodes
 
-Worker nodes can be upgraded in parallel if desired:
+Upgrade one worker node at a time. A workload with one copy is away while its node restarts, and two nodes at the same time can stop more than one workload.
 
 ```bash
-# Worker 1
-talosctl upgrade --nodes <worker-1-ip> --image "${IMAGE}" --preserve
+talosctl upgrade --nodes <worker-ip> --image "${IMAGE}"
 
-# Worker 2
-talosctl upgrade --nodes <worker-2-ip> --image "${IMAGE}" --preserve
+# Wait for the node
+kubectl --kubeconfig <cloud-kubeconfig> wait \
+  --for=condition=Ready node/<worker-name> --timeout=600s
 
-# Wait for workers
-kubectl --kubeconfig <cloud-kubeconfig> wait \
-  --for=condition=Ready node/<worker-1-name> --timeout=600s
-kubectl --kubeconfig <cloud-kubeconfig> wait \
-  --for=condition=Ready node/<worker-2-name> --timeout=600s
+# Make sure that every pod runs again before you go to the next node
+kubectl --kubeconfig <cloud-kubeconfig> get pods -A \
+  --field-selector=status.phase!=Running,status.phase!=Succeeded
 ```
+
+Repeat the commands for every worker node.
 
 ### Step 4: Upgrade Kubernetes
 
-After all nodes run the new Talos version, upgrade Kubernetes:
-
-```bash
-talosctl upgrade-k8s --nodes <cp-1-ip> --to <K8S_VERSION>
-```
+After all nodes run the new Talos version, upgrade Kubernetes. Follow [upgrade-kubernetes.md](upgrade-kubernetes.md). One command upgrades the whole cluster.
 
 Verify:
 ```bash
@@ -166,7 +168,8 @@ kubectl --kubeconfig <cloud-kubeconfig> get nodes -o wide
 
 ```bash
 # Check all nodes are running new version
-talosctl version --nodes <cp-1-ip>,<cp-2-ip>,<cp-3-ip>,<worker-1-ip>,<worker-2-ip>
+# (add the IP address of every worker node)
+talosctl version --nodes <cp-1-ip>,<cp-2-ip>,<cp-3-ip>,<worker-ip>
 
 # Verify cluster health
 kubectl --kubeconfig <cloud-kubeconfig> get nodes
@@ -230,6 +233,8 @@ If an upgrade fails, Talos automatically boots into the previous version (A/B pa
 talosctl rollback --nodes <node-ip>
 ```
 
+Talos keeps only the previous version. Do not start a second upgrade before you know that the first one works.
+
 ## Finding the Correct Image
 
 The image URL format is:
@@ -259,7 +264,7 @@ This happens when the node's kubelet version is far behind the cluster's K8s ver
 
 **Fix:** Use the `--stage` flag to bypass the drain phase:
 ```bash
-talosctl upgrade --nodes <node-ip> --image "${IMAGE}" --stage --preserve
+talosctl upgrade --nodes <node-ip> --image "${IMAGE}" --stage
 ```
 
 This stages the upgrade and reboots immediately. After the node comes back, run `talosctl upgrade-k8s` to sync the kubelet version.
@@ -268,7 +273,7 @@ This stages the upgrade and reboots immediately. After the node comes back, run 
 
 If talosctl times out on the private node IPs, route through a control plane public IP:
 ```bash
-talosctl -e <cp-public-ip> -n <node-ip> upgrade --image "${IMAGE}" --preserve
+talosctl -e <cp-public-ip> -n <node-ip> upgrade --image "${IMAGE}"
 ```
 
 ### Node stuck in upgrading state

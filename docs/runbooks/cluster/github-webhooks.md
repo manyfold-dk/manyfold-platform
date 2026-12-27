@@ -20,7 +20,7 @@ Replace these placeholders with the values of your installation:
 |-------------|-------|
 | `<cloud-kubeconfig>` | The absolute path of the kubeconfig file for the cloud cluster |
 | `<org>/<repo>` | The GitHub repository that ArgoCD watches |
-| `<argocd-host>` | The public hostname of the ArgoCD UI |
+| `<argocd-host>` | The hostname of ArgoCD. The UI answers only on the tailnet. Only the webhook path is public |
 | `<domain>` | The apex domain of the installation |
 
 ## Overview
@@ -140,7 +140,7 @@ gh api repos/<org>/<repo>/hooks/<webhook-id>/deliveries --jq '.[0:5] | .[] | {de
 |--------|-------|----------|
 | 401 | Invalid secret | Verify secret matches Kubernetes secret |
 | 403 | Signature mismatch | Regenerate secret in both places |
-| 404 | Endpoint not found | Check ingress and service are running |
+| 404 | Endpoint not found | Check that the HTTPRoute and the service exist |
 | 502/503 | Backend unavailable | Check pods are running |
 
 ### Delete and Recreate Webhook

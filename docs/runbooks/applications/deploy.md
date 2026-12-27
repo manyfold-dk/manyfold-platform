@@ -8,11 +8,14 @@ Procedures for deploying applications to the cloud cluster.
 |---|---|
 | `<domain>` | The public apex domain of the installation. The ArgoCD UI is at `argocd.<domain>` |
 | `<app>`, `<app-name>` | The directory name of the application under `apps/`, and the name of its ArgoCD Application |
+| `<instance-repo-url>` | The Git URL of the instance repository |
+| `<branch>` | The name of a new Git branch for the change |
 | `<workflow>` | The file name of the deploy workflow of the application in `.github/workflows/`. The name ends with `-blacksmith.yml` |
 
 ## Table of Contents
 
 - [Deployment Methods](#deployment-methods)
+- [Publish a Change](#publish-a-change)
 - [GitOps Deployment (Recommended)](#gitops-deployment-recommended)
 - [CI Deployment](#ci-deployment)
 - [Image Updates](#image-updates)
@@ -25,15 +28,44 @@ Procedures for deploying applications to the cloud cluster.
 
 | Method | Best For | Mechanism |
 |--------|----------|-----------|
-| **GitOps (ArgoCD)** | Production deployments | Push to Git → ArgoCD syncs |
+| **GitOps (ArgoCD)** | Production deployments | Merge to `main` → ArgoCD syncs |
 | **GitHub Actions + Blacksmith** | CI/CD builds | Workflow builds, commits tags, ArgoCD syncs |
 | **Manual kubectl** | Emergency/debugging | Direct apply (not recommended) |
+
+## Publish a Change
+
+The `main` branch of the instance repository takes a change only through a pull request with green checks. GitHub refuses a direct push and a force push to `main`.
+
+1. Create a branch before you make the change:
+   ```bash
+   git fetch origin
+   git switch -c <branch> origin/main
+   ```
+
+2. Make the change and commit the change.
+
+3. Push the branch:
+   ```bash
+   git push -u origin <branch>
+   ```
+
+4. Open the pull request and turn on auto-merge:
+   ```bash
+   gh pr create --fill
+   gh pr merge --auto --squash
+   ```
+
+5. If the branch is behind `main`, run `gh pr update-branch`.
+
+ArgoCD syncs the change after the merge.
+
+> **Note:** Do not use `[skip ci]` in a commit message on the branch. With `[skip ci]`, the required checks do not start and GitHub does not merge the pull request.
 
 ## GitOps Deployment (Recommended)
 
 ### How It Works
 
-1. Developer pushes code/manifest changes to Git
+1. Developer merges code/manifest changes to `main` through a pull request
 2. GitHub webhook notifies ArgoCD (instant sync)
 3. ArgoCD detects changes and syncs resources
 4. Kubernetes applies the new state
@@ -51,9 +83,9 @@ Procedures for deploying applications to the cloud cluster.
    spec:
      project: default
      source:
-       repoURL: https://github.com/manyfold-dk/manyfold-platform.git
-       targetRevision: main
-       path: infrastructure/clusters/cloud/manifests/my-app
+       repoURL: <instance-repo-url>
+       targetRevision: HEAD
+       path: apps/<app>/overlays/cloud
      destination:
        server: https://kubernetes.default.svc
        namespace: my-app
@@ -64,6 +96,7 @@ Procedures for deploying applications to the cloud cluster.
        syncOptions:
          - CreateNamespace=true
    ```
+   Use `HEAD` only for a source in the instance repository. A source in the public platform repository uses the pinned commit ([Repositories and the Pin](../disaster-recovery/full-rebuild.md#repositories-and-the-pin)).
 
 2. **Add to kustomization**:
    ```bash
@@ -73,31 +106,32 @@ Procedures for deploying applications to the cloud cluster.
 
 3. **Create application manifests**:
    ```
-   infrastructure/clusters/cloud/manifests/my-app/
+   apps/<app>/overlays/cloud/
    ├── deployment.yaml
    ├── service.yaml
-   ├── ingress.yaml
+   ├── httproute.yaml
    └── kustomization.yaml
    ```
+   For a new hostname, add an HTTPS listener to `platform/components/cilium-gateway/cloud/gateway.yaml`.
 
-4. **Commit and push**:
+4. **Commit and publish** through a pull request ([Publish a Change](#publish-a-change)):
    ```bash
    git add .
    git commit -m "feat: add my-app deployment"
-   git push
+   git push -u origin <branch>
    ```
 
 5. **ArgoCD syncs automatically** (webhook triggers instant sync)
 
 ### Update Existing Application
 
-1. **Update manifests** in `infrastructure/clusters/cloud/manifests/<app>/`
+1. **Update manifests** in `apps/<app>/overlays/cloud/`. The manifests of a platform component are in `platform/`
 
-2. **Commit and push**:
+2. **Commit and publish** through a pull request ([Publish a Change](#publish-a-change)):
    ```bash
    git add .
    git commit -m "update: change X in my-app"
-   git push
+   git push -u origin <branch>
    ```
 
 3. **Monitor sync**:
@@ -178,7 +212,6 @@ gh run view <run-id> --log-failed
 ### Automatic (CI)
 
 The deploy job of the workflow commits the image tags to the manifests:
-- `apps/website/overlays/cloud/backend-deployment.yaml`
 - `apps/website/overlays/cloud/kustomization.yaml`
 - `apps/slack-bot/overlays/cloud/`
 - `platform/resources/cloud/jump-server/deployment.yaml`
@@ -186,15 +219,18 @@ The deploy job of the workflow commits the image tags to the manifests:
 
 ### Manual Image Update
 
-1. **Update deployment manifest**:
+1. **Update the image tag** in the overlay of the application:
    ```yaml
-   spec:
-     containers:
-       - name: backend
-         image: ghcr.io/manyfold-dk/manyfold-platform/website-backend:main-abc1234  # New tag
+   # apps/website/overlays/cloud/kustomization.yaml
+   images:
+     - name: ghcr.io/manyfold-dk/manyfold-platform/website-backend
+       newTag: main-abc1234  # New tag
    ```
+   If the overlay has no `images` block, change the `image:` line of the Deployment.
 
-2. **Commit and push**
+2. **Commit and publish** through a pull request ([Publish a Change](#publish-a-change))
+
+> **Note:** For most applications, the merge also starts the deploy workflow. The workflow then commits the tag of a new build and replaces your tag.
 
 ## Rollback
 

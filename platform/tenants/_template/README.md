@@ -5,6 +5,12 @@ quotas, a default-deny network baseline, an Argo CD AppProject and ApplicationSe
 tenant's own repository, and admission policies for the tenant's self-service claims.
 Copy this directory, render the placeholders, and follow the checklist below.
 
+> **Dormant since 2026-10-10:** the platform gives each customer a dedicated cluster and plans no
+> new tenant on the shared cluster. The open
+> [Definition of Done gates](../../../docs/adr/0033-multi-tenancy-model-and-tenant-isolation.md#blueprint-definition-of-done-gates-before-an-untrusted-external-tenant)
+> of ADR-0033 are the precondition for any use of this template; see its
+> [amendment](../../../docs/adr/0033-multi-tenancy-model-and-tenant-isolation.md#amendment-2026-10-10-co-tenancy-dormant).
+
 The steps after rendering name paths in the installation that runs the platform (its Argo CD
 Applications, its component values, its scripts); an installation keeps them next to its
 tenants' rendered landing zones. The installation's tenant-onboarding runbook carries the
@@ -151,8 +157,8 @@ resources:
   - <tenant>-landing-zone.yaml
 ```
 
-Commit and push. ArgoCD will pick up the new Application and create the tenant
-namespaces, quota, network policies, AppProject, and ApplicationSet.
+Commit and merge the change to `main` through a pull request. ArgoCD will pick up the new
+Application and create the tenant namespaces, quota, network policies, AppProject, and ApplicationSet.
 
 ### Step 4: Wire Shared Platform Services
 

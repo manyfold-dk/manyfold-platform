@@ -11,6 +11,7 @@ Runbooks for operating a Manyfold platform cluster on Hetzner Cloud with Talos L
 | `<credential-helper>` | The credential helper of the installation, if the installation has one (see [Prerequisites](#prerequisites)) |
 | `<hcloud-token-name>` | The name of the Hetzner Cloud token in `<cloud-env-file>` or for `<credential-helper>` (`HCLOUD_TOKEN`, unless the installation names it otherwise) |
 | `<domain>` | The domain of the installation |
+| `<grafana-tailnet-host>` | The Tailscale hostname of Grafana |
 
 ## Table of Contents
 
@@ -101,7 +102,7 @@ All runbooks assume you have:
 - **Hetzner Cloud Console**: https://console.hetzner.cloud/
 - **Cloudflare Dashboard**: https://dash.cloudflare.com/
 - **ArgoCD UI**: https://argocd.<domain>
-- **Grafana Dashboards**: https://grafana.<domain>
+- **Grafana Dashboards**: `https://<grafana-tailnet-host>` (via Tailscale)
 
 ### Common Tasks
 
@@ -126,7 +127,7 @@ All runbooks assume you have:
 | Rollback deployment | [applications/rollback.md](applications/rollback.md) |
 | Debug application | [applications/debug.md](applications/debug.md) |
 | Registry mirrors | [applications/registry.md](applications/registry.md) |
-| OpenBao root-token regen, rekey, sealed-state recovery | [applications/openbao.md](applications/openbao.md) |
+| OpenBao break-glass access, rekey, sealed-state recovery | [applications/openbao.md](applications/openbao.md) |
 
 ### Cluster Information
 

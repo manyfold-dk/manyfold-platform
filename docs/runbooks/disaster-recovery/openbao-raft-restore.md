@@ -43,9 +43,15 @@ Replace these placeholders with the values of your installation:
   `aws-access-key-id` / `aws-secret-access-key` / `endpoint-url`); `aws` CLI or
   `rclone` locally.
 - An OpenBao token privileged for `sys/storage/raft/snapshot-force` (restore is
-  a sudo operation). Until the OpenBao root-token and credential-rotation plan
-  retires it, this is the root token (SOPS: `openbao-unseal-keys` secret /
-  break-glass escrow).
+  a sudo operation). No root token is stored since 2026-07-19. Get the token in
+  one of these ways:
+  - **New, empty instance:** use the root token that `bao operator init` returns.
+  - **Instance that still runs:** the policy of `openbao-admin` does not include
+    this path. Write a temporary policy with `create`, `update` and `sudo` on
+    `sys/storage/raft/snapshot-force`. Then mint a short-lived token for that
+    policy, as step 1 of the
+    [Rekey Procedure](../applications/openbao.md#rekey-procedure) does for the
+    key rotation. This way is not tested for a restore.
 - The **Shamir unseal keys that were current at snapshot time**. A restore
   brings back the seal configuration from the snapshot -- if the keys were
   rekeyed *after* the snapshot was taken, the post-restore instance needs the

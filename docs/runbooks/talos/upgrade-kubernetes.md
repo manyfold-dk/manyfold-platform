@@ -8,10 +8,9 @@ Procedure for upgrading the Kubernetes version on a Talos cluster.
 - [Prerequisites](#prerequisites)
 - [Pre-Upgrade Checklist](#pre-upgrade-checklist)
 - [Upgrade Procedure](#upgrade-procedure)
-  - [Step 1: Upgrade Control Plane](#step-1-upgrade-control-plane)
-  - [Step 2: Verify Control Plane](#step-2-verify-control-plane)
-  - [Step 3: Upgrade Worker Nodes](#step-3-upgrade-worker-nodes)
-  - [Step 4: Verify Complete Upgrade](#step-4-verify-complete-upgrade)
+  - [Step 1: Show the Plan](#step-1-show-the-plan)
+  - [Step 2: Upgrade the Cluster](#step-2-upgrade-the-cluster)
+  - [Step 3: Verify the Upgrade](#step-3-verify-the-upgrade)
 - [Troubleshooting](#troubleshooting)
 - [Rollback](#rollback)
 - [Related](#related)
@@ -23,7 +22,7 @@ Replace these placeholders with the values of your installation:
 | Placeholder | Value |
 |---|---|
 | `<cp-1-ip>` | The private IP address of the first control plane node. |
-| `<worker-1-ip>`, `<worker-2-ip>` | The private IP addresses of the worker nodes. |
+| `<old-version>` | The Kubernetes version that runs now, without the `v` prefix. |
 | `<target-version>` | The Kubernetes version to upgrade to, without the `v` prefix. The Talos support matrix gives the versions that Talos supports. |
 | `<node-ip>` | The private IP address of the node that the step names. |
 
@@ -54,7 +53,11 @@ talosctl version --nodes <cp-1-ip>
    kubectl get pods -A | grep -v Running | grep -v Completed
    ```
 
-4. **Check for deprecated API usage**
+4. **Take an etcd snapshot of this hour**
+
+   Do [Creating a Backup](etcd-recovery.md#creating-a-backup). Keep the file outside the cluster. The snapshot contains every Secret of the cluster: protect it like a key.
+
+5. **Check for deprecated API usage**
    ```bash
    # Install kubent if needed
    brew install kubent
@@ -65,57 +68,42 @@ talosctl version --nodes <cp-1-ip>
 
 ## Upgrade Procedure
 
-### Step 1: Upgrade Control Plane
+One command upgrades the whole cluster. The `--nodes` option names the control plane node that gets the API call. Do not run the command again for the other nodes.
 
-Upgrade control plane nodes first (one at a time for safety):
+### Step 1: Show the Plan
 
 ```bash
-# Upgrade first control plane node
-talosctl upgrade-k8s --nodes <cp-1-ip> --to <target-version>
-
-# The command upgrades all control plane components on that node
-# Wait for it to complete before proceeding
+talosctl upgrade-k8s --nodes <cp-1-ip> --to <target-version> --dry-run
 ```
 
-Talos handles the following automatically:
-- kubeadm upgrade
-- kubelet upgrade
-- Control plane components (API server, controller-manager, scheduler)
+Read the output. It lists the nodes, the components and the base objects that the command applies again. The cluster DNS and `kube-proxy` can be among them. If another component replaces `kube-proxy` in your cluster, decide before the upgrade whether Talos must still install it.
 
-### Step 2: Verify Control Plane
+### Step 2: Upgrade the Cluster
 
 ```bash
-# Check control plane version
-kubectl get nodes
+talosctl upgrade-k8s --nodes <cp-1-ip> --to <target-version>
+```
+
+The command does these steps:
+
+1. It loads the new images on all nodes.
+2. It updates the API server, the controller manager and the scheduler on each control plane node, one node after the other.
+3. It updates `kube-proxy`.
+4. It updates the kubelet on every node. Workloads can restart.
+5. It applies the base objects of Talos again.
+6. With Talos 1.13 or later, it deletes the base objects that the machine configuration no longer contains. The plan of step 1 shows them.
+
+If the command fails, you can start it again. It continues from the point of the failure.
+
+### Step 3: Verify the Upgrade
+
+```bash
+# All nodes show the same version
+kubectl get nodes -o wide
 kubectl version
 
-# Verify all control plane pods are running
-kubectl get pods -n kube-system
-```
-
-### Step 3: Upgrade Worker Nodes
-
-Worker kubelet is upgraded automatically when control plane upgrade is applied:
-
-```bash
-# Verify worker nodes are also upgraded
-kubectl get nodes -o wide
-
-# If workers need manual upgrade
-talosctl upgrade-k8s --nodes <worker-1-ip> --to <target-version>
-talosctl upgrade-k8s --nodes <worker-2-ip> --to <target-version>
-```
-
-### Step 4: Verify Complete Upgrade
-
-```bash
-# All nodes should show same version
-kubectl get nodes
-
-# Check all system pods
-kubectl get pods -n kube-system
-kubectl get pods -n argocd
-kubectl get pods -n observability
+# All pods run
+kubectl get pods -A --field-selector=status.phase!=Running,status.phase!=Succeeded
 ```
 
 ## Troubleshooting
@@ -152,12 +140,17 @@ See [etcd-recovery.md](etcd-recovery.md)
 
 ## Rollback
 
-Kubernetes version rollback is not straightforward. If issues occur:
+Within one minor version, the same command goes back to the old patch version. The code of the command accepts this path. We have no record of a try, so show the plan first:
 
-1. **Restore from etcd backup** (if available)
-2. **Rebuild the cluster** using [disaster-recovery/full-rebuild.md](../disaster-recovery/full-rebuild.md)
+```bash
+talosctl upgrade-k8s --nodes <cp-1-ip> --to <old-version> --dry-run
+talosctl upgrade-k8s --nodes <cp-1-ip> --to <old-version>
+```
 
-Prevention is key - always test upgrades in a staging environment first.
+The command refuses to go back to a lower minor version. The last resort sets the **whole** cluster back to the hour of the snapshot:
+
+1. **Restore the etcd snapshot** ([etcd-recovery.md](etcd-recovery.md)).
+2. **Rebuild the cluster** with [disaster-recovery/full-rebuild.md](../disaster-recovery/full-rebuild.md).
 
 ## Related
 

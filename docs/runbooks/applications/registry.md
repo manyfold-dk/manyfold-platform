@@ -8,6 +8,10 @@ Procedures for operating and troubleshooting the pull-through cache registries i
 |---|---|
 | `<cloud-kubeconfig>` | The path of the kubeconfig file for the cloud cluster |
 | `<internal-domain>` | The internal DNS zone of the mirror hosts. A mirror is at `<mirror-name>.<internal-domain>` |
+| `<gateway-ip>` | The value of `gateway_ip` in the bootstrap root: the address that the nodes use for the Cilium Gateway |
+| `<controlplane-public-ip>` | The public IPv4 address of one control plane node |
+| `<node-address>`, `<node-addresses>` | The address of one node, and the addresses of all nodes, separated by commas |
+| `<new-registry>`, `<image>` | The host name of a new upstream registry, and an image in that registry |
 | `<cloud-env-file>` | The path of the local, untracked file with the cloud credentials that `tofu` reads |
 | `<credential-helper>` | The credential helper of the installation, if the installation has one. The [runbooks README](../README.md#prerequisites) gives the call shape |
 | `<hcloud-token-name>` | The name of the Hetzner Cloud token in `<cloud-env-file>` or for `<credential-helper>` |
@@ -24,7 +28,7 @@ Procedures for operating and troubleshooting the pull-through cache registries i
 
 ## Overview
 
-The cloud cluster uses pull-through cache registries to improve image pull performance and reliability. These run as Kubernetes Deployments and are accessed via HTTPS ingress.
+The cloud cluster uses pull-through cache registries to improve image pull performance and reliability. These run as Kubernetes Deployments. The nodes reach the mirrors over HTTPS through the Cilium Gateway.
 
 | Component | Namespace | Purpose |
 |-----------|-----------|---------|
@@ -57,12 +61,15 @@ kubectl get pods -n registry-system -o wide
 # Check PVC storage usage
 kubectl get pvc -n registry-system
 
-# Check ingress and TLS
-kubectl get ingress -n registry-system
-kubectl get certificate -n registry-system
+# Check the routes and TLS
+kubectl get httproute -n registry-system
+kubectl get certificate registry-internal-tls -n cilium-gateway
 
-# Test API endpoints
-curl -s -o /dev/null -w "%{http_code}" https://mirror-docker-io.<internal-domain>/v2/
+# Test API endpoints. The mirror names are not in public DNS.
+# Run the test on a host that can reach <gateway-ip>.
+curl -s -o /dev/null -w "%{http_code}" \
+  --resolve mirror-docker-io.<internal-domain>:443:<gateway-ip> \
+  https://mirror-docker-io.<internal-domain>/v2/
 # Expected: 200
 ```
 
@@ -103,16 +110,18 @@ kubectl describe pod <pod-name> -n <namespace>
 
 2. **TLS issue**: Check certificate
    ```bash
-   kubectl describe certificate registry-internal-tls -n registry-system
+   kubectl describe certificate registry-internal-tls -n cilium-gateway
    # If not Ready, check cert-manager logs
    kubectl logs -n cert-manager -l app=cert-manager --tail=50
    ```
 
-3. **DNS issue**: Verify external-dns created records
+3. **DNS issue**: The nodes resolve the mirror names through their host entries, not through public DNS. Check the host entries of the node
    ```bash
-   dig mirror-docker-io.<internal-domain>
-   kubectl logs -n external-dns -l app.kubernetes.io/name=external-dns --tail=50
+   talosctl -e <controlplane-public-ip> -n <node-address> read /etc/hosts
+   # Expected: the mirror names on a line with the address <gateway-ip>
    ```
+   If the mirror names are missing, add the host entries ([Setting gateway_ip](../../../infrastructure/clusters/cloud/bootstrap/README.md#setting-gateway_ip)).
+   If the address is wrong, correct the address with `talosctl edit machineconfig`. A patch adds a second entry and keeps the wrong address.
 
 ### Mirror Pod CrashLooping
 
@@ -120,7 +129,7 @@ kubectl describe pod <pod-name> -n <namespace>
 
 ```bash
 kubectl logs -n registry-system deployment/mirror-docker-io --previous
-kubectl describe pod -n registry-system -l app=mirror-docker-io
+kubectl describe pod -n registry-system -l app.kubernetes.io/name=mirror-docker-io
 ```
 
 **Common causes**:
@@ -197,36 +206,49 @@ kubectl exec -n registry-system deployment/mirror-docker-io -- \
 ### Prerequisites
 
 - New upstream registry URL
-- DNS record capability (external-dns)
+- `talosctl` access to the nodes. In lockdown mode, run `talosctl` from an address in `admin_ips`
 - TLS certificate (cert-manager)
 
 ### Steps
 
-1. **Update the registry base**:
+1. **Update the registry base and the Talos machine config** in the public platform repository. Merge the change:
    ```bash
-   # Add the new Deployment and the new Service to:
    # platform/resources/cloud/registry/base/
-   ```
+   # Copy the file of a mirror (PersistentVolumeClaim, Deployment and Service) and change it
+   # Add the new file to kustomization.yaml
 
-2. **Update cloud ingress**:
-   ```yaml
-   # platform/resources/cloud/registry/registry-ingress.yaml
-   # Add to tls.hosts, annotations, and rules
-   ```
-
-3. **Update Talos machine config**:
-   ```hcl
    # infrastructure/clusters/cloud/bootstrap/talos.tf
-   # Add new mirror to registries.mirrors block
+   # Add the new mirror to the two registries.mirrors blocks (control plane and worker)
+   # Add the new host to internal_registry_hostnames
    ```
 
-4. **Apply changes**:
+2. **Update the instance repository**:
    ```bash
-   # Push to Git - ArgoCD will sync registry resources
-   git add . && git commit -m "feat(registry): add new-registry mirror"
-   git push
+   # public-platform.lock
+   # Move the pin to the merged commit. The header of the file gives the command
 
-   # Apply Talos config
+   # infrastructure/clusters/cloud/bootstrap/talos.tf
+   # Make the same change as in step 1
+
+   # platform/components/cilium-gateway/cloud/gateway.yaml
+   # Copy an https-registry-* listener. Change the name and the hostname
+
+   # platform/resources/cloud/registry/registry-httproute.yaml
+   # Copy the HTTPRoute of a mirror. Change the name, the hostname and the backend Service
+   # Set sectionName to the name of the new listener
+
+   # platform/resources/cloud/registry/kustomization.yaml
+   # Add the new mirror to the patches that name each mirror
+   ```
+   Publish the change through a pull request ([Publish a Change](deploy.md#publish-a-change)).
+   After the merge, wait until ArgoCD syncs the new mirror and its listener:
+   ```bash
+   kubectl get pods,httproute -n registry-system
+   kubectl get certificate registry-internal-tls -n cilium-gateway
+   ```
+
+3. **Apply the Talos machine config for new servers**. The existing servers ignore the change:
+   ```bash
    cd infrastructure/clusters/cloud/bootstrap
    ```
 
@@ -245,10 +267,28 @@ kubectl exec -n registry-system deployment/mirror-docker-io -- \
    tofu apply
    ```
 
-5. **Verify**:
+4. **Patch the existing nodes**:
    ```bash
-   kubectl get pods -n registry-system
-   curl -I https://mirror-new-registry.<internal-domain>/v2/
+   cat > new-mirror.yaml <<'EOF'
+   machine:
+     network:
+       extraHostEntries:
+         - ip: <gateway-ip>
+           aliases:
+             - mirror-new-registry.<internal-domain>
+     registries:
+       mirrors:
+         <new-registry>:
+           endpoints:
+             - https://mirror-new-registry.<internal-domain>
+   EOF
+   talosctl -e <controlplane-public-ip> -n <node-addresses> patch machineconfig --mode=no-reboot --patch @new-mirror.yaml
+   ```
+
+5. **Verify**. Pull an image on one node. Then make sure that the mirror logs the request:
+   ```bash
+   talosctl -e <controlplane-public-ip> -n <node-address> image pull <new-registry>/<image>
+   kubectl logs -n registry-system deployment/mirror-new-registry --tail=20
    ```
 
 ## Emergency Procedures
@@ -257,16 +297,30 @@ kubectl exec -n registry-system deployment/mirror-docker-io -- \
 
 If mirrors are causing issues and you need to pull images directly:
 
-**Note**: This requires Talos machine config changes which will temporarily disrupt the cluster.
+**Note**: `tofu apply` changes the Talos machine config of new servers only. The existing nodes need a patch. The patch does not reboot the nodes.
 
-1. **Remove mirror config from Talos** (temporary fix):
-   - Comment out registry mirrors in `talos.tf`
-   - Apply: `tofu apply`
-   - Nodes will pull directly from upstream
+1. **Remove the mirrors from the existing nodes** (temporary fix). The nodes then pull directly from upstream:
+   ```bash
+   cat > mirrors-off.yaml <<'EOF'
+   machine:
+     registries:
+       mirrors:
+         $patch: delete
+   EOF
+   talosctl -e <controlplane-public-ip> -n <node-addresses> patch machineconfig --mode=no-reboot --patch @mirrors-off.yaml
+   ```
 
-2. **Restore mirrors after fixing**:
-   - Uncomment registry mirrors
-   - Apply: `tofu apply`
+2. **Remove the mirrors from new servers**. Do this step only if you create a server before you restore the mirrors:
+   - Comment out the two `registries` blocks in `talos.tf`
+   - Run `tofu apply` as in step 3 of [Adding a New Mirror](#adding-a-new-mirror)
+
+3. **Restore the mirrors after the fix**:
+   - If you did step 2, uncomment the `registries` blocks and run `tofu apply` again
+   - Write all mirrors of `talos.tf` to `mirrors-on.yaml`. [Talos Machine Configuration](../../../infrastructure/clusters/cloud/bootstrap/README.md#talos-machine-configuration) shows the format
+   - Patch the existing nodes:
+     ```bash
+     talosctl -e <controlplane-public-ip> -n <node-addresses> patch machineconfig --mode=no-reboot --patch @mirrors-on.yaml
+     ```
 
 ### Force Sync Registry App
 
