@@ -159,10 +159,12 @@ public class DineroWriter implements VendorWriter {
    * Guid proves nothing about the amounts. The writer therefore reads the created draft back and
    * compares its own-currency {@code VoucherTotals} {@code Type=Total} against {@code
    * expectedTotal}; on mismatch it deletes the draft (never stranding a wrong-value draft) and
-   * throws 409 naming both amounts.
+   * throws 409 naming both amounts. A draft the caller's {@code rules} refuse goes the same way.
    */
-  public Result createPurchaseVoucher(JsonNode body, BigDecimal expectedTotal) {
+  public Result createPurchaseVoucher(
+      JsonNode body, BigDecimal expectedTotal, PurchaseRules rules) {
     requireConsistentPurchaseType(body);
+    rules.checkRequest(body, expectedTotal);
     Result created = post("v1.2/" + org() + "/vouchers/purchase", body, "Guid");
     requireGuid(created.id());
     JsonNode draft;
@@ -198,6 +200,15 @@ public class DineroWriter implements VendorWriter {
               + currencySuffix,
           deletion,
           409);
+    }
+    try {
+      rules.checkDraft(draft, total);
+    } catch (GuardrailException refused) {
+      String deletion = deleteCreatedDraft(created.id(), text(draft, "Timestamp"));
+      WebApplicationException refusal =
+          refusalAfterCreate(refused.getMessage(), deletion, refused.getResponse().getStatus());
+      refusal.addSuppressed(refused);
+      throw refusal;
     }
     return created;
   }
@@ -293,10 +304,13 @@ public class DineroWriter implements VendorWriter {
 
   /**
    * Book a purchase-voucher draft. The live voucher supplies both the own-currency total and the
-   * optimistic-concurrency Timestamp required by Dinero's BookModel.
+   * optimistic-concurrency Timestamp required by Dinero's BookModel, so the draft that the caller's
+   * {@code rules} passed is the one that is booked.
    */
-  public Result bookPurchaseVoucher(String voucherGuid, BigDecimal expectedTotal) {
+  public Result bookPurchaseVoucher(
+      String voucherGuid, BigDecimal expectedTotal, PurchaseRules rules) {
     requireGuid(voucherGuid);
+    rules.checkOwner(voucherGuid);
     JsonNode draft = getJson("v1/" + org() + "/vouchers/purchase/" + voucherGuid);
     BigDecimal total = purchaseVoucherTotal(draft);
     if (total == null) {
@@ -315,6 +329,7 @@ public class DineroWriter implements VendorWriter {
               + " -- refusing to book",
           409);
     }
+    rules.checkDraft(draft, total);
     String timestamp = text(draft, "Timestamp");
     if (timestamp == null) {
       throw new GuardrailException("could not read purchase voucher Timestamp before booking", 502);
@@ -635,12 +650,12 @@ public class DineroWriter implements VendorWriter {
     return uri;
   }
 
-  private static BigDecimal decimal(JsonNode node, String field) {
+  static BigDecimal decimal(JsonNode node, String field) {
     JsonNode v = node == null ? null : node.get(field);
     return v == null || !v.isNumber() ? null : v.decimalValue();
   }
 
-  private static String text(JsonNode node, String field) {
+  static String text(JsonNode node, String field) {
     JsonNode v = node == null ? null : node.get(field);
     return v == null || v.isNull() ? null : v.asText();
   }

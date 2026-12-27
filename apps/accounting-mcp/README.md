@@ -9,6 +9,7 @@ writes, and e-conomic, for reads only. See ADR-0043 (not yet published).
 - [Architecture](#architecture)
 - [Endpoints](#endpoints)
 - [MCP tools](#mcp-tools)
+- [Purchase role](#purchase-role)
 - [Receipt ingestion](#receipt-ingestion)
 - [Counts](#counts)
 - [Configuration](#configuration)
@@ -59,7 +60,7 @@ e-conomic has no writer and no write tool.
 - Named write tools (gated on `integration-writer`) -- `dinero_upsert_contact`,
   `dinero_create_invoice_draft`, `dinero_book_invoice`, `dinero_create_purchase_voucher`,
   `dinero_create_manual_voucher`, `dinero_book_purchase_voucher`, and
-  `dinero_register_purchase_payment`.
+  `dinero_register_purchase_payment`. The [purchase role](#purchase-role) opens two of them.
 
 The purchase lifecycle is:
 
@@ -72,6 +73,29 @@ The purchase lifecycle is:
 4. For a credit purchase, call `dinero_register_purchase_payment` with Dinero's documented payment
    body. `Amount` and `expected_amount` are DKK; foreign-currency payments also carry
    `AmountInForeignCurrency` so Dinero can calculate the rate difference.
+
+A receipt can only be attached while the voucher is a draft. Dinero's API changes no booked purchase
+voucher, so a receipt that is missing there is attached by hand in Dinero.
+
+## Purchase role
+
+The realm role `accounting-purchase-booker` is for a program that books receipts by itself. The
+service enforces its limits, so a fault in the program cannot go past them.
+
+| The role may | Limits |
+|---|---|
+| Read the file list, the ledger (`entries`, `entries/changes`) and purchase vouchers with `integration_get` | Dinero only, with the `{organizationId}` placeholder in `path` and filters in `query`. It reads no file's content |
+| Create a purchase draft with `dinero_create_purchase_voucher` | A `credit` purchase with its receipt (`FileGuid`) and every line above zero, with a total of at most the highest amount for its currency |
+| Book a purchase draft with `dinero_book_purchase_voucher` | Only a draft that the same subject created through this service. The limits above are checked again on the live draft |
+
+Everything else answers 403: sales invoices, manual vouchers, payments, contacts, uploads and every
+other read. The service deletes a new draft that turns out to be outside the limits.
+
+- `PURCHASE_BOOKER_MAX_TOTALS` sets the highest amounts. The role can draft and book nothing in a
+  currency without one.
+- The limit is for one purchase. There is no limit on the number of purchases, and the service does
+  not check which account a line is booked on.
+- `integration-writer` lifts the limits. Never give both roles to the program.
 
 ## Receipt ingestion
 
@@ -139,6 +163,7 @@ Credentials come from the environment (12-factor); blank keeps the service inert
 | `ECONOMIC_APP_SECRET_TOKEN` / `ECONOMIC_AGREEMENT_GRANT_TOKEN` | e-conomic app secret token and agreement grant token, sent as `X-AppSecretToken` / `X-AgreementGrantToken`. In the Deployment both are optional references to the Secret `economic-credentials`: without it the pod starts and e-conomic stays inert |
 | `ECONOMIC_BASE_URL` | Overridable e-conomic API base (default `https://restapi.e-conomic.com`) |
 | `COUNTS_RECEIPT_WINDOW_DAYS` | How many days back `/api/counts` counts receipts without a voucher (default 90) |
+| `PURCHASE_BOOKER_MAX_TOTALS` | The highest total of one purchase per currency for the [purchase role](#purchase-role), such as `DKK=1000,EUR=100` (default blank: none allowed). A malformed value stops the start |
 | `DB_URL`, or in production `DB_HOST` / `DB_NAME` / `DB_PORT` (5432); `DB_USERNAME` / `DB_PASSWORD` | Postgres for the write ledger. Dev mode reads `DB_URL` only; unset, Dev Services start a database |
 | `OIDC_AUTH_SERVER_URL` / `MCP_TOKEN_AUDIENCE` | Keycloak realm + MCP audience |
 
@@ -146,7 +171,7 @@ Credentials come from the environment (12-factor); blank keeps the service inert
 
 ```bash
 cd apps/accounting-mcp
-mvn quarkus:dev          # OIDC disabled in %dev; a config identity holds both integration roles, not the counts role
+mvn quarkus:dev          # OIDC disabled in %dev; a config identity holds both integration roles, neither the counts role nor the purchase role
 mvn verify               # tests, Checkstyle and the format check (google-java-format)
 mvn spotless:apply       # format; verify only checks
 ```

@@ -237,6 +237,28 @@ class IntegrationWriteExecutorTest {
     assertNull(row(key).vendorStatus); // no vendor response was read
   }
 
+  /** The purchase role books only what its own sign-in made, so the row must name who made it. */
+  @Test
+  @TestSecurity(user = "agent", roles = "integration-writer")
+  void aRetryOfAnotherCallersFailedWriteBelongsToTheCallerWhoMadeIt() {
+    String key = freshKey();
+    QuarkusTransaction.requiringNew()
+        .run(() -> {
+          IntegrationWrite r = new IntegrationWrite();
+          r.vendor = VENDOR;
+          r.operation = OP;
+          r.idempotencyKey = key;
+          r.requestHash = "h1";
+          r.actor = "another-caller";
+          r.status = IntegrationWriteStatus.FAILED;
+          r.persist();
+        });
+
+    write(key, "h1", () -> new WriteResult(201, "inv-1"));
+
+    assertEquals("agent", row(key).actor);
+  }
+
   /**
    * The vendor call succeeded, then the SUCCESS update failed: PostgreSQL rejects a NUL character
    * in text, which stands in for any database failure on that commit. The document exists at the

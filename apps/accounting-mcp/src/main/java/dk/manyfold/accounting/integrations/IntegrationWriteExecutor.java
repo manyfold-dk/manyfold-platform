@@ -1,5 +1,6 @@
 package dk.manyfold.accounting.integrations;
 
+import dk.manyfold.accounting.integrations.dinero.PurchaseBooker;
 import dk.manyfold.accounting.integrations.model.IntegrationWrite;
 import dk.manyfold.accounting.integrations.model.IntegrationWriteStatus;
 import dk.manyfold.accounting.security.IdentityResolver;
@@ -13,8 +14,9 @@ import java.util.UUID;
 
 /**
  * The single cross-cutting envelope for every scoped integration write (ADR-0043): role gate
- * ({@code integration-writer}), atomic idempotency claim and durable audit. The vendor HTTP call
- * runs <b>outside</b> any DB transaction.
+ * ({@code integration-writer}, or the purchase role for the operations of {@link PurchaseBooker}),
+ * atomic idempotency claim and durable audit. The vendor HTTP call runs <b>outside</b> any DB
+ * transaction.
  *
  * <p>Concurrency/idempotency model: a fresh {@code PENDING} row is inserted under the {@code
  * UNIQUE(vendor, operation, idempotency_key)} constraint (only one caller wins the claim); a losing
@@ -76,7 +78,10 @@ public class IntegrationWriteExecutor {
   private String writerActor(String vendor, String operation, long startNanos) {
     String subject = identity.auditSubject();
     try {
-      return identity.requireIntegrationWriter().sub();
+      return (PurchaseBooker.mayWrite(vendor, operation)
+              ? identity.requireIntegrationWriterOrPurchaseBooker()
+              : identity.requireIntegrationWriter())
+          .sub();
     } catch (WebApplicationException refused) {
       try {
         audit.recordWrite(
@@ -125,7 +130,7 @@ public class IntegrationWriteExecutor {
     }
   }
 
-  /** User-driven write: gates {@code integration-writer} and attributes to the caller subject. */
+  /** User-driven write: gates the operation's role and attributes to the caller subject. */
   public WriteOutcome execute(
       String vendor,
       String operation,
@@ -185,7 +190,7 @@ public class IntegrationWriteExecutor {
       try {
         claim =
             QuarkusTransaction.requiringNew()
-                .call(() -> resolveExisting(vendor, operation, key, hash, legacyHash));
+                .call(() -> resolveExisting(vendor, operation, key, hash, legacyHash, actor));
       } catch (RuntimeException resolveRace) {
         resolveRace.addSuppressed(insertRace);
         audit.recordWrite(vendor, actor, operation, key, 409, null, false, millis(start));
@@ -333,7 +338,7 @@ public class IntegrationWriteExecutor {
 
   /** Resolve a pre-existing row for this key (fresh tx). */
   private Claim resolveExisting(
-      String vendor, String operation, String key, String hash, String legacyHash) {
+      String vendor, String operation, String key, String hash, String legacyHash, String actor) {
     IntegrationWrite row =
         IntegrationWrite.find(
                 "vendor=?1 and operation=?2 and idempotencyKey=?3", vendor, operation, key)
@@ -348,6 +353,7 @@ public class IntegrationWriteExecutor {
       case SUCCESS -> Claim.dedup(row.vendorId, row.vendorStatus == null ? 200 : row.vendorStatus);
       case FAILED -> {
         row.status = IntegrationWriteStatus.PENDING; // re-claim for retry (@Version guards races)
+        row.actor = actor; // the write is the retrying caller's: PurchaseBooker relies on it
         row.updatedAt = Instant.now();
         yield Claim.owned(row.id);
       }
