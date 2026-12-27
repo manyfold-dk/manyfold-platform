@@ -72,6 +72,10 @@ vim <cloud-env-file>
 #### Step 3: Re-encrypt the Secret
 
 ```bash
+# Create the branch before you change the file
+git fetch origin
+git switch -c <branch> origin/main
+
 cd platform/resources/cloud/secrets
 
 # Decrypt, update, and re-encrypt
@@ -85,7 +89,7 @@ sops <tailscale-oauth-file>
 
 #### Step 4: Deploy Updated Secret
 
-The `main` branch takes the change only through a pull request. [Publish a Change](deploy.md#publish-a-change) gives the commands.
+The `main` branch takes the change only through a pull request ([Publish a Change](deploy.md#publish-a-change)).
 
 ```bash
 # Commit and push the branch
@@ -96,6 +100,8 @@ Token expires: YYYY-MM-DD
 Previous token: <old-client-id>
 New token: <new-client-id>"
 git push -u origin <branch>
+gh pr create --fill
+gh pr merge --auto --squash
 
 # After the merge, sync the secrets in ArgoCD
 kubectl --kubeconfig <cloud-kubeconfig> get app cloud-secrets -n argocd -o jsonpath='{.status.sync.status}'

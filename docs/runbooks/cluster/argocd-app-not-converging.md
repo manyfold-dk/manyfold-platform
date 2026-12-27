@@ -91,7 +91,8 @@ the credential.
 3. Mint a new fine-grained PAT. Set the resource owner to `<org>`. Give
    it Contents read-only on every repo that ArgoCD reads.
 
-4. Put the PAT in the SOPS file. Do this step from the secrets directory:
+4. Create a branch (step 1 of [Publish a Change](../applications/deploy.md#publish-a-change)).
+   Then put the PAT in the SOPS file. Do this step from the secrets directory:
 
    ```bash
    cd platform/resources/cloud/secrets
@@ -100,8 +101,7 @@ the credential.
      <repo-creds-file> '["stringData"]["password"]'
    ```
 
-5. Commit the file. Merge it to `main` through a pull request
-   ([Publish a Change](../applications/deploy.md#publish-a-change)) **before** you apply it
+5. Commit the file on the branch. Merge the pull request **before** you apply the file
    to the cluster.
 
    > **CAUTION:** `cloud-secrets` has `selfHeal`. If you apply first, the

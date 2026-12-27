@@ -222,7 +222,7 @@ kubectl exec -n registry-system deployment/mirror-docker-io -- \
    # Add the new host to internal_registry_hostnames
    ```
 
-2. **Update the instance repository**:
+2. **Update the instance repository**. Create a branch first (step 1 of [Publish a Change](deploy.md#publish-a-change)):
    ```bash
    # public-platform.lock
    # Move the pin to the merged commit. The header of the file gives the command

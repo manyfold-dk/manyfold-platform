@@ -65,6 +65,8 @@ Replace these placeholders with the values of your installation:
 ```bash
 TENANT=<tenant-name>   # must match the Keycloak realm name
 
+# Create a branch first: step 1 of "Publish a Change" in applications/deploy.md
+
 # Copy the template directory
 cp -r platform/tenants/_template platform/tenants/$TENANT
 
@@ -243,6 +245,7 @@ the rotation fan-out and generate the secret from the existing PAT:
 ```bash
 cd platform/resources/cloud/secrets
 
+# 0. Create a branch: step 1 of "Publish a Change" in applications/deploy.md
 # 1. Add the namespace to the TARGETS array in rotate-ghcr-credentials.sh:
 #      "$TENANT-prod:<tenant-ghcr-secret-file>"
 # 2. Generate just the new file from the existing source secret (no rotation):

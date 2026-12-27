@@ -6,7 +6,7 @@ Procedures for deploying applications to the cloud cluster.
 
 | Placeholder | Value |
 |---|---|
-| `<domain>` | The public apex domain of the installation. The ArgoCD UI is at `argocd.<domain>` |
+| `<domain>` | The public apex domain of the installation. The ArgoCD UI is at `argocd.<domain>`, on the tailnet only |
 | `<app>`, `<app-name>` | The directory name of the application under `apps/`, and the name of its ArgoCD Application |
 | `<instance-repo-url>` | The Git URL of the instance repository |
 | `<branch>` | The name of a new Git branch for the change |
@@ -57,6 +57,8 @@ The `main` branch of the instance repository takes a change only through a pull 
 
 5. If the branch is behind `main`, run `gh pr update-branch`.
 
+If you already committed on your local `main`, run `git switch -c <branch>` without `origin/main`. The new branch then contains your commit. Continue with step 3.
+
 ArgoCD syncs the change after the merge.
 
 > **Note:** Do not use `[skip ci]` in a commit message on the branch. With `[skip ci]`, the required checks do not start and GitHub does not merge the pull request.
@@ -72,7 +74,7 @@ ArgoCD syncs the change after the merge.
 
 ### Deploy a New Application
 
-1. **Create ArgoCD Application manifest**:
+1. **Create a branch** (step 1 of [Publish a Change](#publish-a-change)). Then **create ArgoCD Application manifest**:
    ```yaml
    # platform/argocd/cloud/applications/my-app.yaml
    apiVersion: argoproj.io/v1alpha1
@@ -119,19 +121,23 @@ ArgoCD syncs the change after the merge.
    git add .
    git commit -m "feat: add my-app deployment"
    git push -u origin <branch>
+   gh pr create --fill
+   gh pr merge --auto --squash
    ```
 
 5. **ArgoCD syncs automatically** (webhook triggers instant sync)
 
 ### Update Existing Application
 
-1. **Update manifests** in `apps/<app>/overlays/cloud/`. The manifests of a platform component are in `platform/`
+1. **Create a branch** (step 1 of [Publish a Change](#publish-a-change)). Then **update the manifests** in `apps/<app>/overlays/cloud/`. The manifests of a platform component are in `platform/`
 
 2. **Commit and publish** through a pull request ([Publish a Change](#publish-a-change)):
    ```bash
    git add .
    git commit -m "update: change X in my-app"
    git push -u origin <branch>
+   gh pr create --fill
+   gh pr merge --auto --squash
    ```
 
 3. **Monitor sync**:
@@ -219,7 +225,7 @@ The deploy job of the workflow commits the image tags to the manifests:
 
 ### Manual Image Update
 
-1. **Update the image tag** in the overlay of the application:
+1. **Create a branch** (step 1 of [Publish a Change](#publish-a-change)). Then **update the image tag** in the overlay of the application:
    ```yaml
    # apps/website/overlays/cloud/kustomization.yaml
    images:

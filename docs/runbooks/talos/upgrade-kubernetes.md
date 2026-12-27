@@ -76,7 +76,7 @@ One command upgrades the whole cluster. The `--nodes` option names the control p
 talosctl upgrade-k8s --nodes <cp-1-ip> --to <target-version> --dry-run
 ```
 
-Read the output. It lists the nodes, the components and the base objects that the command applies again. The cluster DNS and `kube-proxy` can be among them. If another component replaces `kube-proxy` in your cluster, decide before the upgrade whether Talos must still install it.
+Read the output. It lists the nodes, the components and the base objects that the command applies again. The cluster DNS and `kube-proxy` can be among them. If another component replaces `kube-proxy` in your cluster, the command can install `kube-proxy` again. To prevent this, set `cluster.proxy.disabled: true` in the machine configuration of the control plane nodes. Then show the plan again.
 
 ### Step 2: Upgrade the Cluster
 
@@ -88,7 +88,7 @@ The command does these steps:
 
 1. It loads the new images on all nodes.
 2. It updates the API server, the controller manager and the scheduler on each control plane node, one node after the other.
-3. It updates `kube-proxy`.
+3. It updates `kube-proxy`, unless the machine configuration disables it.
 4. It updates the kubelet on every node. Workloads can restart.
 5. It applies the base objects of Talos again.
 6. With Talos 1.13 or later, it deletes the base objects that the machine configuration no longer contains. The plan of step 1 shows them.
@@ -140,17 +140,23 @@ See [etcd-recovery.md](etcd-recovery.md)
 
 ## Rollback
 
-Within one minor version, the same command goes back to the old patch version. The code of the command accepts this path. We have no record of a try, so show the plan first:
+Within one minor version, the same command goes back to the old patch version. The code of the command accepts this path. We have no record of a try, so read the plan first:
 
-```bash
-talosctl upgrade-k8s --nodes <cp-1-ip> --to <old-version> --dry-run
-talosctl upgrade-k8s --nodes <cp-1-ip> --to <old-version>
-```
+1. **Show the plan:**
+   ```bash
+   talosctl upgrade-k8s --nodes <cp-1-ip> --to <old-version> --dry-run
+   ```
 
-The command refuses to go back to a lower minor version. The last resort sets the **whole** cluster back to the hour of the snapshot:
+2. **If the plan is correct, go back:**
+   ```bash
+   talosctl upgrade-k8s --nodes <cp-1-ip> --to <old-version>
+   ```
 
-1. **Restore the etcd snapshot** ([etcd-recovery.md](etcd-recovery.md)).
+The command refuses to go back to a lower minor version. The etcd snapshot does not bring the lower version back: it contains the objects of the cluster, not the versions on the nodes. The last resort is a new cluster:
+
+1. **Set `kubernetes_version`** to the old version in the OpenTofu variables.
 2. **Rebuild the cluster** with [disaster-recovery/full-rebuild.md](../disaster-recovery/full-rebuild.md).
+3. **Restore the data** with [disaster-recovery/restore-backup.md](../disaster-recovery/restore-backup.md). The data goes back to the time of the last backup.
 
 ## Related
 

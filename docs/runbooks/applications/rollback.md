@@ -12,7 +12,7 @@ Procedures for rolling back failed or problematic deployments.
 | `<namespace>`, `<name>`, `<app-name>`, `<label>` | The Kubernetes objects and the ArgoCD Application that you roll back |
 
 > **Note:** The `main` branch of the instance repository takes a change only through a pull request with green checks. GitHub refuses a direct push and a force push.
-> Before you revert, create `<branch>` from `origin/main`. After each push, open the pull request and turn on auto-merge. [Publish a Change](deploy.md#publish-a-change) gives the commands.
+> Each procedure on this page thus makes a branch and a pull request with auto-merge. ArgoCD syncs after the merge. If the branch is behind `main`, run `gh pr update-branch`.
 
 ## Table of Contents
 
@@ -63,22 +63,34 @@ kubectl rollout status deployment/<name> -n <namespace>
 GitOps-compliant rollback:
 
 ```bash
+# Create the branch
+git fetch origin
+git switch -c <branch> origin/main
+
 # Find the commit to revert
 git log --oneline -10
 
 # Revert the problematic commit
 git revert <commit-hash>
 
-# Push the branch. ArgoCD syncs after the merge of the pull request
+# Publish the revert. ArgoCD syncs after the merge
 git push -u origin <branch>
+gh pr create --fill
+gh pr merge --auto --squash
 ```
 
 For multiple commits:
 ```bash
+# Create the branch
+git fetch origin
+git switch -c <branch> origin/main
+
 # Revert range (oldest first)
 git revert --no-commit <old-commit>..<new-commit>
 git commit -m "revert: rollback deployment changes"
 git push -u origin <branch>
+gh pr create --fill
+gh pr merge --auto --squash
 ```
 
 ## Method 3: ArgoCD Sync to Revision
@@ -112,8 +124,14 @@ Pods are crashing with the new image.
 
 2. **Permanent fix** - Git revert of the source change. After the merge, CI builds a new image and commits the new tag:
    ```bash
+   # Create the branch
+   git fetch origin
+   git switch -c <branch> origin/main
+
    git revert <source-commit>
    git push -u origin <branch>
+   gh pr create --fill
+   gh pr merge --auto --squash
    ```
 
    > **Note:** Do not revert the image-tag commit of CI. The message of that commit contains `[skip ci]`, so the checks of the pull request do not start.
@@ -131,8 +149,14 @@ New ConfigMap or environment variables causing issues.
 
 2. **Revert**:
    ```bash
+   # Create the branch
+   git fetch origin
+   git switch -c <branch> origin/main
+
    git revert <config-change-commit>
    git push -u origin <branch>
+   gh pr create --fill
+   gh pr merge --auto --squash
    ```
 
 ### Scenario 3: Entire Release Needs Rollback
@@ -147,9 +171,15 @@ Multiple commits need reverting.
 
 2. **Revert the range**:
    ```bash
+   # Create the branch
+   git fetch origin
+   git switch -c <branch> origin/main
+
    git revert --no-commit <last-good>..<current>
    git commit -m "revert: rollback release X"
    git push -u origin <branch>
+   gh pr create --fill
+   gh pr merge --auto --squash
    ```
 
 ### Scenario 4: Rollback Single File
@@ -157,6 +187,10 @@ Multiple commits need reverting.
 Only one manifest needs reverting.
 
 ```bash
+# Create the branch
+git fetch origin
+git switch -c <branch> origin/main
+
 # Restore file from previous commit
 git checkout <commit-hash> -- path/to/file.yaml
 
@@ -164,6 +198,8 @@ git checkout <commit-hash> -- path/to/file.yaml
 git add path/to/file.yaml
 git commit -m "revert: restore file.yaml to working version"
 git push -u origin <branch>
+gh pr create --fill
+gh pr merge --auto --squash
 ```
 
 ## Rollback Verification

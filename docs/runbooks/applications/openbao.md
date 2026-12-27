@@ -177,7 +177,8 @@ cadence otherwise.
      rm -f /tmp/kr.hcl
    ```
 
-4. Re-encrypt the secret from within `platform/resources/cloud/secrets/` (so `.sops.yaml`
+4. Create a branch (step 1 of [Publish a Change](deploy.md#publish-a-change)). Then
+   re-encrypt the secret from within `platform/resources/cloud/secrets/` (so `.sops.yaml`
    applies) with the new keys and NO root token. **KSOPS/ArgoCD gotcha:** syncing a Secret
    whose desired state dropped a key does NOT prune that key from the live Secret -- after
    the sync, `kubectl --kubeconfig <cloud-kubeconfig> patch secret openbao-unseal-keys -n platform-ops --type=json -p

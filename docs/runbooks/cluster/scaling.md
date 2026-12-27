@@ -27,7 +27,7 @@ Replace these placeholders with the values of your installation:
 
 | Node Type | Count | Purpose |
 |-----------|-------|---------|
-| Control Plane | 3 | API server, etcd, scheduler |
+| Control Plane | `controlplane_count` in the OpenTofu variables | API server, etcd, scheduler |
 | Worker | `worker_count` in the OpenTofu variables | Application workloads |
 
 ## Adding a Worker Node

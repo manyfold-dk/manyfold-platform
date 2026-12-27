@@ -620,8 +620,10 @@ kubectl --kubeconfig <cloud-kubeconfig> get pods -n registry-system
 # mirror-quay-io-xxx                        1/1     Running
 # mirror-registry-k8s-io-xxx                1/1     Running
 
-# Test mirror accessibility
-curl -I https://mirror-docker-io.<internal_subdomain>.<domain>/v2/
+# Test mirror accessibility. The mirror names are not in public DNS:
+# run the test on a host that can reach <gateway_ip>
+curl -I --resolve mirror-docker-io.<internal_subdomain>.<domain>:443:<gateway_ip> \
+  https://mirror-docker-io.<internal_subdomain>.<domain>/v2/
 
 # Check ArgoCD app status
 ./setup-argocd.sh status | grep registry
@@ -629,13 +631,12 @@ curl -I https://mirror-docker-io.<internal_subdomain>.<domain>/v2/
 
 ### Updating Mirror Configuration
 
-To add or modify registry mirrors:
+Follow [Adding a New Mirror](../../../../docs/runbooks/applications/registry.md#adding-a-new-mirror).
+The order matters: first the Deployment, the HTTPRoute and the Gateway listener of the mirror, then
+the nodes. A node that gets the new endpoint too early pulls from a mirror that does not answer yet.
 
-1. Update `talos.tf` with new mirror endpoints
-2. Run `tofu apply` to update machine configs (affects new servers only)
-3. For existing nodes, use `talosctl edit machineconfig` or `talosctl patch`
-4. Update `platform/resources/cloud/registry/` with the new Deployment and its HTTPRoute, and add a listener for the new host to the Cilium Gateway
-5. ArgoCD will sync the new resources
+- `tofu apply` changes the machine configuration of new servers only.
+- Existing nodes need a patch with two parts: the host entry of the mirror and its endpoint.
 
 See [ADR 0008: Container Registry Strategy](../../../../docs/adr/0008-container-registry-strategy.md) for the full registry architecture.
 

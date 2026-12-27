@@ -101,7 +101,7 @@ All runbooks assume you have:
 
 - **Hetzner Cloud Console**: https://console.hetzner.cloud/
 - **Cloudflare Dashboard**: https://dash.cloudflare.com/
-- **ArgoCD UI**: https://argocd.<domain>
+- **ArgoCD UI**: `https://argocd.<domain>` (via Tailscale; only the webhook path is public)
 - **Grafana Dashboards**: `https://<grafana-tailnet-host>` (via Tailscale)
 
 ### Common Tasks
