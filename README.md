@@ -77,7 +77,7 @@ what this repository holds for each:
 |---|---|---|
 | Tenants | A landing zone per company, owned by the operator: namespaces and quota, a default-deny network, an identity realm, admission policies and scoped secrets; workloads come from the tenant's own repository | [`platform/tenants/`](platform/tenants/_template/README.md), [`infrastructure/crossplane/`](infrastructure/crossplane/README.md) |
 | Network | Cilium with Hubble, Envoy Gateway at the edge, egress by policy | The Envoy Gateway values ([`platform/components/envoy-gateway/`](platform/components/envoy-gateway/)) and the `EgressRule` API ([`infrastructure/crossplane/`](infrastructure/crossplane/README.md)); Cilium itself is installed with the cluster and configured by an instance |
-| Cluster | Kubernetes on Talos Linux; Prometheus, Alertmanager, Grafana, Loki, Tempo and Alloy for observability; OpenBao for secrets and Keycloak for identity; Velero and object-storage backups | The Helm values of the observability stack, OpenBao, cert-manager, Crossplane and the rest ([`platform/components/`](platform/components/)), the alert rules, dashboards and ServiceMonitors ([`platform/observability/`](platform/observability/)), the cloud controller, CSI driver, registry and operations Redis manifests and the cluster-wide Cilium policies ([`platform/resources/cloud/`](platform/resources/cloud/)); Keycloak and the Velero chart values are an instance's |
+| Cluster | Kubernetes on Talos Linux; Prometheus, Alertmanager, Grafana, Loki and Alloy for observability; OpenBao for secrets and Keycloak for identity; Velero and object-storage backups | The Helm values of the observability stack, OpenBao, cert-manager, Crossplane and the rest ([`platform/components/`](platform/components/)), the alert rules, dashboards and ServiceMonitors ([`platform/observability/`](platform/observability/)), the cloud controller, CSI driver, registry and operations Redis manifests and the cluster-wide Cilium policies ([`platform/resources/cloud/`](platform/resources/cloud/)); Keycloak and the Velero chart values are an instance's |
 | Infrastructure | Hetzner Cloud servers, network, firewall and load balancer, and Cloudflare R2 buckets, from one OpenTofu root with no default values | [`infrastructure/clusters/cloud/bootstrap/`](infrastructure/clusters/cloud/bootstrap/README.md) |
 
 The operations agents in the diagram live in a repository of their own; this one carries the
@@ -120,7 +120,7 @@ compositions ([`infrastructure/crossplane/`](infrastructure/crossplane/README.md
 
 | Path | What it is |
 |---|---|
-| `platform/components/` | Helm values for the platform's upstream components (Alloy, cert-manager, Crossplane, Descheduler, Envoy Gateway, Komoplane, Loki, OpenBao, the Pushgateway, the Tailscale operator, Tempo) as `values-cloud.yaml` for a production cluster; an installation's Argo CD Applications pin each chart version and point at these files |
+| `platform/components/` | Helm values for the platform's upstream components (Alloy, cert-manager, Crossplane, Descheduler, Envoy Gateway, Komoplane, Loki, OpenBao, the Pushgateway, the Tailscale operator, and Tempo, which the reference installation does not deploy) as `values-cloud.yaml` for a production cluster; an installation's Argo CD Applications pin each chart version and point at these files |
 | `platform/observability/alerts/`, `platform/observability/servicemonitors/` | Prometheus alert rules (API server, Argo CD, the website backend, node memory, backups, Velero, synthetic checks, Web Vitals) and the ServiceMonitors for the platform's own services |
 | `platform/observability/grafana/` | Grafana dashboards as ConfigMaps for the sidecar: an entry dashboard, platform and infrastructure health, the website backend's RED metrics and SLO, Web Vitals, synthetic checks and Velero backups |
 | `platform/observability/synthetic/` | The synthetic-monitoring ingest: a Caddy proxy in front of the Pushgateway and its ServiceMonitor; an installation adds its probe targets and its ingest route in an overlay |
@@ -153,7 +153,7 @@ compositions ([`infrastructure/crossplane/`](infrastructure/crossplane/README.md
 
 | Path | What it is |
 |---|---|
-| `.devcontainer/` | A development container (Ubuntu, ARM64) with the Java, Node.js, Kubernetes, Argo CD, SOPS, Talos and OpenTofu command-line tools; its start-up scripts configure Git credentials from an environment file and make host worktree paths resolve inside the container ([README](.devcontainer/README.md)) |
+| `.devcontainer/` | A development container (Ubuntu, ARM64 or x86-64) with the Java, Node.js, Kubernetes, Argo CD, SOPS, Talos and OpenTofu command-line tools; it holds no credential, and its start-up scripts make host worktree paths resolve inside the container ([README](.devcontainer/README.md)) |
 | `scripts/` | `dev-shell.sh` runs the development container without an editor, `worktree-session.sh` manages one Git worktree per agent session, `consolidate-claude-settings.sh` merges local Claude Code permissions into the shared settings, `drawio-to-png.{js,sh}` export a draw.io diagram, `ralph/` runs Claude Code in a loop with a fresh context per task |
 | `CLAUDE.md`, `AGENTS.md`, `.claude/` | Instructions for coding agents: what this repository holds and how to verify a change, then the shared policy, rules, skills and agent definitions vendored from the public [`estate-baseline`](https://github.com/manyfold-dk/estate-baseline) payload ([CLAUDE.md](CLAUDE.md)) |
 
@@ -181,7 +181,7 @@ compositions ([`infrastructure/crossplane/`](infrastructure/crossplane/README.md
 | Delivery | Argo CD, GitHub Actions, Renovate |
 | Infrastructure as code | OpenTofu, Crossplane |
 | Identity and secrets | Keycloak, OpenBao, SOPS with age and KSOPS |
-| Observability | Prometheus and Alertmanager, Grafana, Loki, Tempo, Alloy, the Blackbox exporter and the Pushgateway |
+| Observability | Prometheus and Alertmanager, Grafana, Loki, Alloy, the Blackbox exporter and the Pushgateway |
 | Backup | Velero, Cloudflare R2 with Bucket Lock, an object-storage validation job |
 | Applications | Java with Quarkus and Maven; Vue 3 with Vite and TypeScript; Node.js with TypeScript for the bot and the synthetic runner |
 

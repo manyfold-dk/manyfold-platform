@@ -155,12 +155,13 @@ git diff main
 # Won't happen during work - isolated files
 # CAN happen when merging both PRs to main
 
-# Solution: Merge first PR, then rebase second PR
+# Solution: Merge first PR, then merge the new main into the second branch
+# (a pushed branch is not rewritten; the squash merge discards the merge commit)
 cd ~/.manyfold-worktrees/<checkout>/add-metrics
 git fetch origin
-git rebase origin/main
-# Resolve conflicts if any
-git push --force-with-lease
+git merge origin/main
+# Resolve conflicts if any and commit the merge
+git push
 ```
 
 ### Forgot Which Sessions Are Active

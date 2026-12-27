@@ -7,7 +7,12 @@ Procedures for rolling back failed or problematic deployments.
 | Placeholder | Value |
 |---|---|
 | `<domain>` | The public apex domain of the installation. The website serves its health endpoint below the apex domain |
+| `<app>` | The directory name of the application under `apps/`, or the name of the platform component |
+| `<branch>` | The name of a new Git branch for the rollback |
 | `<namespace>`, `<name>`, `<app-name>`, `<label>` | The Kubernetes objects and the ArgoCD Application that you roll back |
+
+> **Note:** The `main` branch of the instance repository takes a change only through a pull request with green checks. GitHub refuses a direct push and a force push.
+> Each procedure on this page thus makes a branch and a pull request with auto-merge. ArgoCD syncs after the merge. If the branch is behind `main`, run `gh pr update-branch`.
 
 ## Table of Contents
 
@@ -51,36 +56,48 @@ kubectl rollout undo deployment/<name> -n <namespace> --to-revision=2
 kubectl rollout status deployment/<name> -n <namespace>
 ```
 
-> **Note:** This creates drift from Git. ArgoCD will show OutOfSync. Either:
-> - Update Git to match (commit the old image tag)
-> - Let ArgoCD sync back (undoing the rollback)
+> **Warning:** This creates drift from Git. If self-heal is on for the Application (`selfHeal: true`), ArgoCD undoes the rollback in a short time. For a rollback that stays, use [Method 2](#method-2-git-revert-recommended).
 
 ## Method 2: Git Revert (Recommended)
 
 GitOps-compliant rollback:
 
 ```bash
+# Create the branch
+git fetch origin
+git switch -c <branch> origin/main
+
 # Find the commit to revert
 git log --oneline -10
 
 # Revert the problematic commit
 git revert <commit-hash>
 
-# Push to trigger ArgoCD sync
-git push
+# Publish the revert. ArgoCD syncs after the merge
+git push -u origin <branch>
+gh pr create --fill
+gh pr merge --auto --squash
 ```
 
 For multiple commits:
 ```bash
+# Create the branch
+git fetch origin
+git switch -c <branch> origin/main
+
 # Revert range (oldest first)
 git revert --no-commit <old-commit>..<new-commit>
 git commit -m "revert: rollback deployment changes"
-git push
+git push -u origin <branch>
+gh pr create --fill
+gh pr merge --auto --squash
 ```
 
 ## Method 3: ArgoCD Sync to Revision
 
-Sync application to a specific Git commit:
+Sync application to a specific Git commit.
+
+> **Note:** This method works only for an Application without automatic sync. If automatic sync is on (`syncPolicy.automated`), ArgoCD refuses a sync to a different commit.
 
 ```bash
 # Via ArgoCD CLI
@@ -92,13 +109,7 @@ argocd app sync <app-name> --revision <commit-hash>
 # 3. Select "REVISION" and enter commit hash
 ```
 
-To keep at specific revision:
-```yaml
-# Edit application to pin revision
-spec:
-  source:
-    targetRevision: <commit-hash>  # Instead of 'main'
-```
+To keep the application at an older state, use [Method 2](#method-2-git-revert-recommended). Do not pin `targetRevision` to a commit: the instance repository accepts only `HEAD` for its own sources.
 
 ## Rollback Scenarios
 
@@ -106,16 +117,24 @@ spec:
 
 Pods are crashing with the new image.
 
-1. **Quick fix** - Kubernetes rollback:
+1. **Quick fix** - Kubernetes rollback. With self-heal on, it holds only until ArgoCD syncs again:
    ```bash
    kubectl rollout undo deployment/website-backend -n website
    ```
 
-2. **Permanent fix** - Git revert:
+2. **Permanent fix** - Git revert of the source change. After the merge, CI builds a new image and commits the new tag:
    ```bash
-   git revert <image-update-commit>
-   git push
+   # Create the branch
+   git fetch origin
+   git switch -c <branch> origin/main
+
+   git revert <source-commit>
+   git push -u origin <branch>
+   gh pr create --fill
+   gh pr merge --auto --squash
    ```
+
+   > **Note:** Do not revert the image-tag commit of CI. The message of that commit contains `[skip ci]`, so the checks of the pull request do not start.
 
 ### Scenario 2: Configuration Change Broke App
 
@@ -123,13 +142,21 @@ New ConfigMap or environment variables causing issues.
 
 1. **Identify the change**:
    ```bash
-   git log --oneline -10 -- infrastructure/clusters/cloud/manifests/<app>/
+   git log --oneline -10 -- apps/<app>/overlays/cloud/ \
+     platform/argocd/cloud/applications/<app>.yaml \
+     platform/components/<app>/ platform/resources/cloud/<app>/
    ```
 
 2. **Revert**:
    ```bash
+   # Create the branch
+   git fetch origin
+   git switch -c <branch> origin/main
+
    git revert <config-change-commit>
-   git push
+   git push -u origin <branch>
+   gh pr create --fill
+   gh pr merge --auto --squash
    ```
 
 ### Scenario 3: Entire Release Needs Rollback
@@ -142,17 +169,17 @@ Multiple commits need reverting.
    # Identify commit before the release
    ```
 
-2. **Option A: Revert range**:
+2. **Revert the range**:
    ```bash
+   # Create the branch
+   git fetch origin
+   git switch -c <branch> origin/main
+
    git revert --no-commit <last-good>..<current>
    git commit -m "revert: rollback release X"
-   git push
-   ```
-
-3. **Option B: Reset and force push** (use carefully):
-   ```bash
-   git reset --hard <last-good-commit>
-   git push --force
+   git push -u origin <branch>
+   gh pr create --fill
+   gh pr merge --auto --squash
    ```
 
 ### Scenario 4: Rollback Single File
@@ -160,13 +187,19 @@ Multiple commits need reverting.
 Only one manifest needs reverting.
 
 ```bash
+# Create the branch
+git fetch origin
+git switch -c <branch> origin/main
+
 # Restore file from previous commit
 git checkout <commit-hash> -- path/to/file.yaml
 
 # Commit
 git add path/to/file.yaml
 git commit -m "revert: restore file.yaml to working version"
-git push
+git push -u origin <branch>
+gh pr create --fill
+gh pr merge --auto --squash
 ```
 
 ## Rollback Verification

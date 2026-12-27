@@ -102,7 +102,7 @@ There is no local cluster. The local kind cluster was retired on 2026-09-27 (see
 Development and verification run against the cloud cluster: the installation's render harness,
 the per-application tests, and pull requests that Argo CD deploys after review and merge.
 
-Get the kubeconfig for the cloud cluster from the OpenTofu output, as the
+Get the kubeconfig for the cloud cluster from a control plane node with `talosctl`, as the
 [cloud bootstrap guide](../../infrastructure/clusters/cloud/bootstrap/README.md#1-get-kubeconfig)
 describes, and pass it explicitly (`<cloud-kubeconfig>` is the path of that file):
 

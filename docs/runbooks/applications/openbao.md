@@ -38,13 +38,6 @@ is no root token at rest (revoked 2026-07-19). On OpenBao 2.5 the classic
 `generate-root`/`rekey` break-glass endpoints are disabled -- see
 [Break-Glass Access](#break-glass-access) for the working admin and true-root paths.
 
-> **Transition status (2026-07-12):** this Overview describes the TARGET state. Until
-> the retirement plan's Phase C completes, the legacy root token still sits in the
-> SOPS-encrypted `openbao-unseal-keys` secret (step C7 removes it), and the
-> `raft-backup`/`codex-seeder`/`openbao-admin` roles exist only after the operator runs
-> `setup-openbao-k8s-auth.sh create-ops-roles` (step C1). The raft-backup CronJob
-> carries a transitional root-token fallback until step C3b removes it.
-
 ## Prerequisites
 
 - `kubectl` with the cloud kubeconfig (`<cloud-kubeconfig>`)
@@ -184,7 +177,8 @@ cadence otherwise.
      rm -f /tmp/kr.hcl
    ```
 
-4. Re-encrypt the secret from within `platform/resources/cloud/secrets/` (so `.sops.yaml`
+4. Create a branch (step 1 of [Publish a Change](deploy.md#publish-a-change)). Then
+   re-encrypt the secret from within `platform/resources/cloud/secrets/` (so `.sops.yaml`
    applies) with the new keys and NO root token. **KSOPS/ArgoCD gotcha:** syncing a Secret
    whose desired state dropped a key does NOT prune that key from the live Secret -- after
    the sync, `kubectl --kubeconfig <cloud-kubeconfig> patch secret openbao-unseal-keys -n platform-ops --type=json -p
@@ -194,8 +188,9 @@ cadence otherwise.
    sops platform/resources/cloud/secrets/<unseal-keys-file>
    ```
 
-   Replace the five `unseal-key-*` values with the new keys. Commit and push; ArgoCD syncs
-   the updated Secret.
+   Replace the five `unseal-key-*` values with the new keys. Publish the change through a
+   pull request ([Publish a Change](deploy.md#publish-a-change)); ArgoCD syncs the updated
+   Secret after the merge.
 
 5. Verify that the Secret holds exactly the expected keys. This command shows the key
    names only, not the values:

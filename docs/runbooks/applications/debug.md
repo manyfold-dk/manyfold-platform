@@ -7,7 +7,8 @@ Procedures for debugging application issues in the cluster.
 | Placeholder | Value |
 |---|---|
 | `<cloud-kubeconfig>` | The path of the kubeconfig file for the cloud cluster |
-| `<domain>` | The public apex domain of the installation. The platform serves `grafana.<domain>`, `argocd.<domain>`, `auth.<domain>` and `auth-admin.<domain>` below the apex domain |
+| `<domain>` | The public apex domain of the installation. The platform serves `argocd.<domain>`, `auth.<domain>` and `auth-admin.<domain>` below the apex domain |
+| `<grafana-tailnet-host>` | The Tailscale hostname of Grafana |
 | `<realm>` | The Keycloak realm of the website |
 | `<namespace>`, `<pod-name>`, `<name>`, `<label>`, `<port>` | The Kubernetes objects that you debug |
 
@@ -24,7 +25,6 @@ Procedures for debugging application issues in the cluster.
 - [Interactive Debugging](#interactive-debugging)
 - [Application-Specific Debugging](#application-specific-debugging)
   - [Backend (Quarkus/Java)](#backend-quarkusjava)
-  - [Frontend (nginx)](#frontend-nginx)
   - [Keycloak / OAuth2 Proxy Logout](#keycloak--oauth2-proxy-logout)
   - [Private Admin Domains / Split DNS](#private-admin-domains--split-dns)
 - [Observability Tools](#observability-tools)
@@ -66,7 +66,7 @@ kubectl logs -n <namespace> <pod-name> --timestamps
 
 ### Via Grafana/Loki
 
-1. Open Grafana: `https://grafana.<domain>`
+1. Open Grafana: `https://<grafana-tailnet-host>`
 2. Go to Explore → Select Loki
 3. Query: `{namespace="<namespace>", pod=~"<pod-pattern>.*"}`
 
@@ -215,7 +215,12 @@ tcpdump -i any port 8080
 
 ### Backend (Quarkus/Java)
 
+The backend also serves the frontend of the website. For a frontend problem, read the backend logs first.
+
 ```bash
+# Read the logs of all backend pods
+kubectl logs -n website -l app=website-backend --tail=100
+
 # Check Java heap
 kubectl exec -n website <backend-pod> -- jcmd 1 GC.heap_info
 
@@ -224,16 +229,6 @@ kubectl exec -n website <backend-pod> -- jcmd 1 Thread.print
 
 # Enable debug logging (if configured)
 kubectl set env deployment/website-backend -n website QUARKUS_LOG_LEVEL=DEBUG
-```
-
-### Frontend (nginx)
-
-```bash
-# Check nginx config
-kubectl exec -n website <frontend-pod> -- cat /etc/nginx/nginx.conf
-
-# Check nginx error log
-kubectl exec -n website <frontend-pod> -- cat /var/log/nginx/error.log
 ```
 
 ### Keycloak / OAuth2 Proxy Logout
@@ -332,27 +327,19 @@ kubectl --kubeconfig <cloud-kubeconfig> exec -n private-admin-dns deploy/private
 Expected state:
 - The Keycloak admin console is at `https://auth-admin.<domain>/admin/` through private split DNS.
 - The Keycloak option `--hostname-admin=https://auth-admin.<domain>` is set in `values-cloud.yaml`.
-- The public ArgoCD UI at `https://argocd.<domain>` stays active.
+- The ArgoCD UI at `https://argocd.<domain>` is private, through private split DNS. Only the webhook path is public.
 
 ## Observability Tools
 
 ### Metrics (Prometheus/Grafana)
 
-1. Open Grafana: `https://grafana.<domain>`
+1. Open Grafana: `https://<grafana-tailnet-host>`
 2. Check application dashboards
 3. Look for:
    - Request rate
    - Error rate
    - Latency percentiles
    - Resource usage
-
-### Traces (Tempo)
-
-1. In Grafana, go to Explore → Tempo
-2. Search by:
-   - Service name
-   - Trace ID (from logs)
-   - Duration
 
 ### Logs (Loki)
 
@@ -361,7 +348,7 @@ Expected state:
 {namespace="website"} |= "error"
 
 # Specific pod with JSON parsing
-{namespace="website", pod=~"backend.*"} | json | level="ERROR"
+{namespace="website", pod=~"website-backend.*"} | json | level="ERROR"
 
 # Filter by time
 {namespace="website"} | json | __error__="" | level="ERROR"

@@ -81,6 +81,8 @@ We will use **Tailscale** with the **Kubernetes Operator** deployment model as t
 | Kubernetes API | Via existing mTLS | N/A | Not needed via Tailscale |
 | Talos API | Via existing mTLS | N/A | Not needed via Tailscale |
 
+> Note (2026-12-27): Tekton was decommissioned on 2026-06-14, see [ADR-0006's amendment of 2026-06-14](0006-cicd-tooling-selection.md#amendment-2026-06-14-blacksmith-replaces-tekton-for-ci); the Tekton Dashboard in the table above and the Tekton webhook under [Consequences](#neutral) went with it.
+
 ### Services that remain public:
 
 | Service | Reason |

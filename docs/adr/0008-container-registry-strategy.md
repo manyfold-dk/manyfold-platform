@@ -11,12 +11,16 @@
 - [Consequences](#consequences)
 - [Alternatives Considered](#alternatives-considered)
 - [Migration Path](#migration-path)
+- [Amendment 2026-12-27: image builds, mirror routing and storage figures](#amendment-2026-12-27-image-builds-mirror-routing-and-storage-figures)
 - [References](#references)
 - [Notes](#notes)
 
 ## Status
 
 Accepted
+
+**Amended 2026-12-27:** GitHub Actions builds the images and the Cilium Gateway serves the mirrors. See the
+[amendment of 2026-12-27](#amendment-2026-12-27-image-builds-mirror-routing-and-storage-figures).
 
 ## Context
 
@@ -574,6 +578,20 @@ If self-hosted registry becomes a requirement:
 3. Update pipeline push targets
 4. Update ArgoCD image references
 5. Deprecate ghcr.io usage
+
+## Amendment 2026-12-27: image builds, mirror routing and storage figures
+
+The registry strategy stands. These parts of the text above no longer describe the platform:
+
+- **Image builds.** GitHub Actions builds, tags and pushes the images, not a Tekton pipeline. See
+  [ADR-0006's amendment of 2026-06-14](0006-cicd-tooling-selection.md#amendment-2026-06-14-blacksmith-replaces-tekton-for-ci).
+- **Mirror routing.** HTTPRoutes on the Cilium Gateway expose the mirrors, and the Gateway
+  terminates TLS. ingress-nginx and the Ingress resource no longer exist.
+- **Mirror names.** The nodes resolve them through host entries in the Talos machine
+  configuration, not through records that external-dns creates; the names are not in public DNS.
+  See [Registry Mirrors](../../infrastructure/clusters/cloud/bootstrap/README.md#registry-mirrors)
+  in the bootstrap README.
+- **Storage figures.** The Free plan's 500 MB and its $0 spending limit are figures of their time.
 
 ## References
 

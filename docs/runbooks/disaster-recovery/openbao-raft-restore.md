@@ -43,9 +43,15 @@ Replace these placeholders with the values of your installation:
   `aws-access-key-id` / `aws-secret-access-key` / `endpoint-url`); `aws` CLI or
   `rclone` locally.
 - An OpenBao token privileged for `sys/storage/raft/snapshot-force` (restore is
-  a sudo operation). Until the OpenBao root-token and credential-rotation plan
-  retires it, this is the root token (SOPS: `openbao-unseal-keys` secret /
-  break-glass escrow).
+  a sudo operation). No root token is stored since 2026-07-19. Get the token in
+  one of these ways:
+  - **New, empty instance:** use the root token that `bao operator init` returns.
+  - **Instance that still runs:** the policy of `openbao-admin` does not include
+    this path. Write a temporary policy with `create`, `update` and `sudo` on
+    `sys/storage/raft/snapshot-force`. Then mint a short-lived token for that
+    policy, as step 1 of the
+    [Rekey Procedure](../applications/openbao.md#rekey-procedure) does for the
+    key rotation. This way is not tested for a restore.
 - The **Shamir unseal keys that were current at snapshot time**. A restore
   brings back the seal configuration from the snapshot -- if the keys were
   rekeyed *after* the snapshot was taken, the post-restore instance needs the
@@ -85,8 +91,11 @@ aws s3 cp s3://<snapshot-bucket>/<TIMESTAMP>.snap ./restore.snap --endpoint-url 
 ### Step 2: Copy the Snapshot into the Pod
 
 If `openbao-0` is not running (total loss), first let ArgoCD recreate the
-StatefulSet (`openbao` application) with an empty Raft volume, initialise it if
-prompted, and then restore over it -- `-force` overwrites the fresh state.
+StatefulSet (`openbao` application) with an empty Raft volume. Initialise it with
+`bao operator init` and unseal it with the new keys that this command returns: a
+sealed instance refuses the restore, and the `auto-unseal` sidecar has the old keys
+only. Then restore over it -- `-force` overwrites the fresh state, so the new keys
+and the new root token stop working after Step 3.
 
 ```bash
 kubectl $NS_ARGS cp ./restore.snap openbao-0:/tmp/restore.snap -c openbao
@@ -126,9 +135,12 @@ not stay live.
 # Seal status and Raft health
 kubectl $NS_ARGS exec openbao-0 -c openbao -- bao status
 
-# Tenant KV is back
-kubectl $NS_ARGS exec openbao-0 -c openbao -- /bin/sh -c \
-  'BAO_ADDR=http://127.0.0.1:8200 BAO_TOKEN=<privileged-token> bao kv list <tenant>/'
+# Tenant KV is back. The restore replaced every token and policy, so the token of
+# Step 3 does not work now: log in again with a role from the snapshot
+AJWT=$(kubectl $NS_ARGS create token openbao-admin --duration=15m)
+ADMIN=$(kubectl $NS_ARGS exec openbao-0 -c openbao -- \
+  bao write -field=token auth/kubernetes/login role=openbao-admin jwt="$AJWT")
+kubectl $NS_ARGS exec openbao-0 -c openbao -- env BAO_TOKEN="$ADMIN" bao kv list <tenant>/
 
 # Kubernetes auth works end to end: run the nightly backup job once --
 # its take-snapshot init container performs a scoped k8s-auth login

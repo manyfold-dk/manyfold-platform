@@ -35,7 +35,7 @@ Replace these placeholders with the values of your installation:
 | `<namespace>` | The namespace that the step names: the namespace of the PVC or of the application that you restore |
 | `<data-uid>` | The numeric user ID, not 0, that owns the data of the application. The `securityContext` of the application pod shows it |
 | `<website-host>` | The public hostname of the website (the homepage) |
-| `<argocd-host>` | The public hostname of the ArgoCD UI |
+| `<argocd-host>` | The hostname of ArgoCD. The UI answers only on the tailnet. Only the webhook path is public |
 | `<auth-host>` | The public hostname of Keycloak |
 | `<auth-admin-host>` | The private hostname of the Keycloak admin console |
 | `<realm>` | The name of the Keycloak realm |
@@ -63,7 +63,7 @@ The cluster uses Velero with Cloudflare R2 for automated backups:
 | **Git-recoverable** | SOPS secrets, Helm values, manifests, realm config | Git + age key | ArgoCD sync after `setup-sops-age.sh create` |
 | **Backup-recoverable (resources)** | K8s resource definitions (Services, Deployments) | Velero daily/weekly | `velero restore create` |
 | **Backup-recoverable (data)** | Keycloak PostgreSQL, application PostgreSQL, OpenBao Raft | Velero fs-backup (RPO: the interval of the schedule that includes the namespace, 24h for a daily schedule) | `velero restore create` (includes PVC data) |
-| **Regeneratable** | Prometheus metrics, Loki logs, Tempo traces | -- | Rebuilt by re-scraping/re-collecting after restore |
+| **Regeneratable** | Prometheus metrics, Loki logs | -- | Rebuilt by re-scraping/re-collecting after restore |
 
 See [ADR-0020: Backup Strategy](../../adr/0020-backup-strategy.md) for details.
 

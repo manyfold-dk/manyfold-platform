@@ -10,6 +10,7 @@ Operational procedures for Tailscale Kubernetes Operator.
 | `<domain>` | The public apex domain of the installation. The private admin hosts are `auth-admin.<domain>` and `argocd.<domain>` |
 | `<tailnet-domain>` | The MagicDNS domain of the tailnet. The Tailscale admin console shows it on the DNS page |
 | `<resolver-ip>` | The fixed ClusterIP of the `private-admin-dns` Service: `spec.clusterIP` in `platform/resources/cloud/private-admin-dns/service.yaml` |
+| `<branch>` | The name of a new Git branch for the change |
 | `<tailscale-oauth-file>` | The name of the SOPS-encrypted file in `platform/resources/cloud/secrets/` that holds the operator OAuth credentials |
 | `<cloud-env-file>` | The path of the local, untracked file with the cloud credentials |
 | `<credential-helper>` | The credential helper of the installation, if the installation has one. The [runbooks README](../README.md#prerequisites) gives the call shape |
@@ -71,6 +72,10 @@ vim <cloud-env-file>
 #### Step 3: Re-encrypt the Secret
 
 ```bash
+# Create the branch before you change the file
+git fetch origin
+git switch -c <branch> origin/main
+
 cd platform/resources/cloud/secrets
 
 # Decrypt, update, and re-encrypt
@@ -84,17 +89,21 @@ sops <tailscale-oauth-file>
 
 #### Step 4: Deploy Updated Secret
 
+The `main` branch takes the change only through a pull request ([Publish a Change](deploy.md#publish-a-change)).
+
 ```bash
-# Commit and push
+# Commit and push the branch
 git add platform/resources/cloud/secrets/<tailscale-oauth-file>
 git commit -m "chore(tailscale): rotate OAuth credentials
 
 Token expires: YYYY-MM-DD
 Previous token: <old-client-id>
 New token: <new-client-id>"
-git push
+git push -u origin <branch>
+gh pr create --fill
+gh pr merge --auto --squash
 
-# Sync the secrets in ArgoCD
+# After the merge, sync the secrets in ArgoCD
 kubectl --kubeconfig <cloud-kubeconfig> get app cloud-secrets -n argocd -o jsonpath='{.status.sync.status}'
 
 # Force sync if needed

@@ -5,63 +5,33 @@ Project-specific Claude Code enhancements including skills, plugins, and automat
 ## Table of Contents
 
 - [Project Skills](#project-skills)
-- [Kubernetes Commands](#kubernetes-commands)
 - [Playwright MCP Server](#playwright-mcp-server)
 - [Ralph - Autonomous Coding Loop](#ralph---autonomous-coding-loop)
 - [File Locations](#file-locations)
 
 ## Project Skills
 
-Skills are markdown files that teach Claude your workflows. Located in `.claude/skills/`.
+Skills are folders with a `SKILL.md` that teach Claude your workflows. Located in `.claude/skills/<name>/`.
 
-### Cluster Verification Skill
+| Skill | Use |
+|-------|-----|
+| `interview` | Elicit requirements through an interview |
+| `plan-design` | Create a design for an open design decision |
+| `plan-writing` | Write an implementation plan |
+| `dev-workflow` | Implement a feature or multi-step change |
+| `verification-loop` | Verify a change with the repository's checks |
+| `archive-plan` | Archive a completed plan |
 
-**File**: `.claude/skills/cluster-verify.md`
-
-**Triggers on prompts like**:
-- "Check the cluster"
-- "Verify the deployment"
-- "Why are pods failing?"
-
-Claude will automatically follow the documented troubleshooting steps.
+An instance repository can add skills and commands of its own.
 
 ### Creating New Skills
 
-1. Create a markdown file in `.claude/skills/`
+1. Create a folder with a `SKILL.md` in `.claude/skills/`
 2. Document the workflow with clear steps
 3. Include example commands and expected outputs
 4. Skills activate when Claude recognizes relevant context
 
-**Tip**: Skills are guidance, not commands. Be explicit if needed: "Follow the cluster-verify skill to check the cluster."
-
-## Kubernetes Commands
-
-Slash commands for common K8s operations.
-
-### /k8s-status
-
-Quick cluster health check:
-
-```
-/k8s-status
-```
-
-Returns:
-- ArgoCD sync status
-- Unhealthy pods
-- Recent warnings
-- Ingress endpoints
-
-### /deploy
-
-Deploy a change to the cloud cluster:
-
-```
-/deploy
-```
-
-The cloud cluster deploys through a pull request, its review and merge, and the ArgoCD sync
-that follows. The local kind cluster this command once targeted was retired on 2026-09-27.
+**Tip**: Skills are guidance, not commands. Be explicit if needed: "Follow the verification-loop skill to check this change."
 
 ## Playwright MCP Server
 
@@ -151,19 +121,23 @@ See `scripts/ralph/README.md` for full documentation.
 
 | What | Where |
 |------|-------|
-| Skills | `.claude/skills/*.md` |
-| Commands | `.claude/commands/*.md` |
+| Skills | `.claude/skills/<name>/SKILL.md` |
 | Ralph scripts | `scripts/ralph/` |
-| Claude settings | `.claude/settings.json` |
-| Local settings | `.claude/settings.local.json` (gitignored) |
+| Local settings | `.claude/settings.local.json` (personal, not committed) |
 
 ## Adding New Features
 
 ### New Skill
 
 ```bash
-# Create skill file
-cat > .claude/skills/my-workflow.md << 'EOF'
+# Create skill folder and file
+mkdir -p .claude/skills/my-workflow
+cat > .claude/skills/my-workflow/SKILL.md << 'EOF'
+---
+name: my-workflow
+description: When Claude should use this workflow.
+---
+
 # My Workflow
 
 When asked about [topic], follow these steps:
@@ -174,20 +148,4 @@ When asked about [topic], follow these steps:
 EOF
 ```
 
-### New Command
-
-```bash
-# Create command file
-cat > .claude/commands/my-command.md << 'EOF'
-# /my-command
-
-Description of what this command does.
-
-## Steps
-
-1. ...
-2. ...
-EOF
-```
-
-Commands are invoked with `/my-command` in Claude.
+Invoke a skill by its name with `/my-workflow` in Claude.

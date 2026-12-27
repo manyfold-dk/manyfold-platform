@@ -417,6 +417,9 @@ deployed policy. The deployed policy (`platform/argocd/overlays/cloud/argocd-rba
 differs: for example, it sets `policy.default: role:readonly`, so every authenticated
 user can read every application there.
 
+> Note (2026-12-27): the deployed policy denies by default since 2026-10-10. Its `policy.default`
+> is empty, so a login that matches no group in the policy gets no access.
+
 ```yaml
 # argocd-rbac-cm ConfigMap
 apiVersion: v1

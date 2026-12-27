@@ -37,7 +37,7 @@ Replace these placeholders with the values of your installation:
 | `<controlplane-public-ip>` | The public IPv4 address of one control plane node. `tofu output controlplane_public_ips` shows them |
 | `<cloud-kubeconfig>` | The absolute path of the kubeconfig file for the cloud cluster. Use the path in the `KUBECONFIG_FILE` variable of the setup scripts in `infrastructure/clusters/cloud/scripts`: the scripts read only that path and ignore `KUBECONFIG` |
 | `<website-host>` | The public hostname of the website (the homepage) |
-| `<argocd-host>` | The public hostname of the ArgoCD UI |
+| `<argocd-host>` | The hostname of ArgoCD. The UI answers only on the tailnet. Only the webhook path is public |
 | `<auth-host>` | The public hostname of Keycloak |
 | `<auth-admin-host>` | The private hostname of the Keycloak admin console |
 | `<realm>` | The name of the Keycloak realm |
@@ -167,8 +167,8 @@ tofu apply
 ```
 
 This creates:
-- 3 control plane servers
-- 2 worker servers
+- Control plane servers (`controlplane_count`)
+- Worker servers (`worker_count`)
 - Load balancer
 - Private network
 - Firewall rules
@@ -190,12 +190,9 @@ kubectl get nodes
 
 ### Step 4: Install Cilium CNI
 
-Nodes need CNI before becoming Ready:
+Nodes need CNI before becoming Ready. Install Cilium with the commands in [Install Cilium CNI](../../../infrastructure/clusters/cloud/bootstrap/README.md#2-install-cilium-cni) of the bootstrap guide.
 
 ```bash
-cd ../scripts
-./setup-cilium.sh install
-
 # Wait for nodes to become Ready
 kubectl get nodes -w
 ```
@@ -203,6 +200,7 @@ kubectl get nodes -w
 ### Step 5: Install ArgoCD
 
 ```bash
+cd ../scripts
 ./setup-argocd.sh install
 ```
 
@@ -231,7 +229,7 @@ kubectl get applications -n argocd
 # Check all pods
 kubectl get pods -A | grep -v Running | grep -v Completed
 
-# Verify endpoints
+# Verify endpoints (the ArgoCD UI from a tailnet device)
 curl -k https://<argocd-host>
 curl https://<website-host>
 ```
@@ -317,9 +315,9 @@ gh run list --limit 5
 ### 7. Run Smoke Tests
 
 ```bash
-# Basic connectivity
-kubectl run smoketest --image=busybox:1.28 --rm -it --restart=Never -- \
-  wget -O- http://website-frontend.website.svc.cluster.local
+# Basic connectivity. The Gateway sends /health directly to the website backend
+curl -s -o /dev/null -w "%{http_code}" https://<website-host>/health
+# Expected: 200
 
 # DNS resolution
 kubectl run dnstest --image=busybox:1.28 --rm -it --restart=Never -- \

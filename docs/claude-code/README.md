@@ -34,7 +34,7 @@ claude               # Start Claude in isolation
 | [Getting Started](getting-started.md) | Installation, aliases, first steps |
 | [Keyboard Shortcuts](keyboard-shortcuts.md) | All shortcuts, commands, and thinking modes |
 | [Parallel Sessions](parallel-sessions.md) | Git worktrees for multi-task work |
-| [Features & Plugins](features.md) | Skills, plugins, Ralph, Kubernetes commands |
+| [Features & Plugins](features.md) | Skills, plugins, Ralph |
 | [Recommendations (archived, May 2026)](CLAUDE-CODE-RECOMMENDATIONS.md), [v2](CLAUDE-CODE-RECOMMENDATIONSv2.md) | Pre-baseline setup advice; superseded by the vendored agent assets ([ADR-0050](../adr/0050-agent-instruction-baseline-and-session-altitudes.md)) |
 
 ## Terminal Aliases
@@ -64,8 +64,7 @@ This project includes Claude Code enhancements:
 
 | Feature | Description |
 |---------|-------------|
-| **Skills** | `.claude/skills/*.md` - Workflow guidance for cluster verification, pipeline debugging |
-| **Commands** | `/k8s-status`, `/deploy` - Kubernetes operations |
+| **Skills** | `.claude/skills/<name>/SKILL.md` - Workflow guidance for design, planning, implementation and verification |
 | **dx Plugin** | Status line + `/handoff` for session handoffs |
 | **Playwright MCP** | Browser automation for testing |
 | **Ralph** | Autonomous coding loop for overnight tasks |

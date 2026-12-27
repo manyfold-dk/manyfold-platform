@@ -2,6 +2,13 @@
 
 Step-by-step procedure for onboarding a new D1 tenant into the Manyfold platform.
 
+> **Dormant since 2026-10-10:** the platform gives each customer a dedicated cluster and
+> plans no new tenant on the shared cluster. Before you use this runbook, close the open
+> [Definition of Done gates](../adr/0033-multi-tenancy-model-and-tenant-isolation.md#blueprint-definition-of-done-gates-before-an-untrusted-external-tenant)
+> of ADR-0033. The
+> [amendment of ADR-0033](../adr/0033-multi-tenancy-model-and-tenant-isolation.md#amendment-2026-10-10-co-tenancy-dormant)
+> gives the decision.
+
 The template files live in `platform/tenants/_template/`. This runbook covers the full
 operator workflow from rendering manifests to post-onboarding activation, including
 known gotchas from the first D1 tenant build.
@@ -57,6 +64,8 @@ Replace these placeholders with the values of your installation:
 
 ```bash
 TENANT=<tenant-name>   # must match the Keycloak realm name
+
+# Create a branch first: step 1 of "Publish a Change" in applications/deploy.md
 
 # Copy the template directory
 cp -r platform/tenants/_template platform/tenants/$TENANT
@@ -154,8 +163,9 @@ resources:
   - <tenant>-landing-zone.yaml
 ```
 
-Commit and push to `main`. ArgoCD detects the commit and creates the landing-zone
-Application (sync-wave 1), which in turn creates:
+Commit the change and publish it through a pull request
+([Publish a Change](applications/deploy.md#publish-a-change)). After the merge, ArgoCD detects
+the commit and creates the landing-zone Application (sync-wave 1), which in turn creates:
 
 - `<tenant>-prod` and `<tenant>-dev` namespaces
 - ResourceQuota and LimitRange for both namespaces
@@ -235,6 +245,7 @@ the rotation fan-out and generate the secret from the existing PAT:
 ```bash
 cd platform/resources/cloud/secrets
 
+# 0. Create a branch: step 1 of "Publish a Change" in applications/deploy.md
 # 1. Add the namespace to the TARGETS array in rotate-ghcr-credentials.sh:
 #      "$TENANT-prod:<tenant-ghcr-secret-file>"
 # 2. Generate just the new file from the existing source secret (no rotation):
@@ -243,7 +254,7 @@ sops -d <ghcr-source-secret-file> \
   | sed -E "s/^([[:space:]]*)namespace:.*/\1namespace: $TENANT-prod/" \
   > .plain.yaml
 sops -e .plain.yaml > "<tenant-ghcr-secret-file>" && rm -f .plain.yaml
-# 3. Register the file in ksops-generator.yaml, then commit + push.
+# 3. Register the file in ksops-generator.yaml, then commit and open a pull request.
 ```
 
 ArgoCD's `cloud-secrets` app syncs it into `$TENANT-prod`. The tenant's pod spec must
@@ -314,7 +325,7 @@ copy-able recipe is `platform/tenants/_tenant-repo-scaffold/`.
 
 2. **Pull secret reference** — add `imagePullSecrets: [{name: ghcr-credentials}]` to the
    workload's pod spec in the tenant repo (pairs with the platform-side secret from
-   Step 4). Mirrors `apps/website/overlays/cloud/backend-deployment.yaml`.
+   Step 4). Mirrors `apps/website/overlays/cloud/backend-patch.yaml`.
 
 3. **Package creation policy** — confirm the org allows a repo's `GITHUB_TOKEN` to create
    packages (default-on). If disabled, pre-create the package and grant the tenant repo
@@ -399,9 +410,9 @@ is brokered into ArgoCD's OIDC provider. ArgoCD authenticates against the single
 platform realm; a role granted in a tenant-specific realm does not propagate to
 ArgoCD's `groups` claim.
 
-**Consequence**: Until realm brokering is configured, tenant admin users fall back to
-readonly access in ArgoCD (`policy.default: role:readonly`). They can observe their
-Applications but cannot trigger syncs or modify settings via the UI or CLI.
+**Consequence**: Until realm brokering is configured, tenant admin users have no access in
+ArgoCD. The default policy is empty (`policy.default: ''`), so a login that matches no group
+gets no access. Tenant admin users cannot see their Applications in the UI or CLI.
 
 This is a known deferred item — see ADR-0033 Blueprint DoD for the brokering approach.
 Do not tell tenants they have admin access in ArgoCD until realm brokering is live.

@@ -27,8 +27,8 @@ Replace these placeholders with the values of your installation:
 
 | Node Type | Count | Purpose |
 |-----------|-------|---------|
-| Control Plane | 3 | API server, etcd, scheduler |
-| Worker | 3 | Application workloads |
+| Control Plane | `controlplane_count` in the OpenTofu variables | API server, etcd, scheduler |
+| Worker | `worker_count` in the OpenTofu variables | Application workloads |
 
 ## Adding a Worker Node
 
@@ -68,11 +68,7 @@ tofu plan
 tofu apply
 ```
 
-The OpenTofu configuration will:
-1. Create new Hetzner server
-2. Boot into rescue mode
-3. Install Talos via dd
-4. Apply machine configuration
+The OpenTofu configuration creates the server from the Talos snapshot. The server reads its machine configuration from `user_data` at the first boot. If the plan does not find a snapshot, [create the Talos snapshot](../../../infrastructure/clusters/cloud/bootstrap/README.md#3-create-talos-snapshot) for `talos_version`.
 
 ### Step 2: Verify Node Joins Cluster
 
@@ -156,7 +152,7 @@ Similar to worker, but with control plane machine config:
 cd infrastructure/clusters/cloud/bootstrap
 
 # Update configuration to add control plane node
-# Edit terraform.tfvars to increase cp count
+# Edit instance.auto.tfvars to increase controlplane_count
 ```
 
 With a credential helper ([runbooks README](../README.md#prerequisites)):
