@@ -75,13 +75,13 @@ class IntegrationFileReadIT {
             .willReturn(aResponse().withHeader("Content-Type", contentType).withBody(body)));
   }
 
-  private static Content read() {
+  private static Content read(String path) {
     AtomicReference<Content> content = new AtomicReference<>();
     try (McpStreamableTestClient client = McpAssured.newConnectedStreamableClient()) {
       client
           .when()
           .toolsCall("integration_get")
-          .withArguments(Map.of("service", "dinero", "path", FILE))
+          .withArguments(Map.of("service", "dinero", "path", path))
           .withAssert(response -> {
             assertFalse(response.isError());
             assertEquals(1, response.content().size());
@@ -98,7 +98,7 @@ class IntegrationFileReadIT {
     byte[] pdf = file("%PDF-1.7\n");
     vendorSends(pdf, "application/pdf");
 
-    BlobResourceContents resource = read().asResource().resource().asBlob();
+    BlobResourceContents resource = read(FILE).asResource().resource().asBlob();
 
     assertArrayEquals(pdf, Base64.getDecoder().decode(resource.blob()));
     assertEquals("application/pdf", resource.mimeType());
@@ -116,10 +116,22 @@ class IntegrationFileReadIT {
     byte[] png = file("\u0089PNG\r\n\u001a\n");
     vendorSends(png, "image/png");
 
-    ImageContent image = read().asImage();
+    ImageContent image = read(FILE).asImage();
 
     assertArrayEquals(png, Base64.getDecoder().decode(image.data()));
     assertEquals("image/png", image.mimeType());
+  }
+
+  @Test
+  void everyOtherReadStillAsksForJson() {
+    VENDOR.stubFor(get(urlEqualTo("/v1/999888/files")).willReturn(okJson("[]")));
+
+    assertEquals("[]", read("v1/{organizationId}/files").asText().text());
+
+    VENDOR.verify(
+        1,
+        getRequestedFor(urlEqualTo("/v1/999888/files"))
+            .withHeader("Accept", equalTo("application/json")));
   }
 
   @Test

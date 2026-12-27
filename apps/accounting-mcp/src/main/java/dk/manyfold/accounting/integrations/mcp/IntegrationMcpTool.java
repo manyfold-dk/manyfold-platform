@@ -21,7 +21,8 @@ import java.nio.charset.StandardCharsets;
  *
  * <p>Auth is handled at the transport: {@code /mcp} is a bearer-only OIDC tenant (OAuth 2.1
  * Authorization Code + PKCE; see application.properties) requiring {@code aud=accounting-mcp}; the
- * gateway then enforces the {@code integration-reader} role. Vendor secrets never reach the agent.
+ * gateway then enforces the {@code integration-reader} role, or the purchase role for the reads it
+ * opens. Vendor secrets never reach the agent.
  */
 @ApplicationScoped
 public class IntegrationMcpTool {
@@ -33,7 +34,7 @@ public class IntegrationMcpTool {
       description =
           "Read-only GET against an accounting API of the configured organisation. The service "
               + "injects the vendor credentials server-side and returns the upstream JSON verbatim. "
-              + "A file comes back whole, as base64 with its content type: a picture as image "
+              + "A file comes back whole, as base64 with its content type: a PNG, JPEG, GIF or WebP as image "
               + "content, any other file as an embedded resource. "
               + "Supply 'service' (the vendor key: \"dinero\" or \"economic\"), 'path' (the "
               + "upstream sub-path only, no scheme or host), and an optional 'query' (raw query "

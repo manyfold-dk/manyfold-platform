@@ -36,9 +36,9 @@ import java.util.regex.Pattern;
  * bound to exactly one Dinero endpoint + method; the agent supplies the documented Dinero request
  * body (validated for the envelope, not re-modelled field by field) plus, for the irreversible
  * booking operations, an {@code expectedTotal} the writer checks against the live document total
- * before posting. The cross-cutting envelope (integration-writer gate, idempotency ledger, audit)
- * lives once in {@link dk.manyfold.accounting.integrations.IntegrationWriteExecutor}. Inert (503)
- * until creds present.
+ * before posting. The cross-cutting envelope (role gate, idempotency ledger, audit) lives once in
+ * {@link dk.manyfold.accounting.integrations.IntegrationWriteExecutor}. Inert (503) until creds
+ * present.
  */
 @ApplicationScoped
 public class DineroWriter implements VendorWriter {

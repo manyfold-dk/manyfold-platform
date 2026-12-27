@@ -41,7 +41,7 @@ public class PurchaseBooker implements PurchaseRules {
    */
   private static final Pattern READS =
       Pattern.compile(
-          "v1/\\{(?:organizationId|orgId)}/(?:files|entries|entries/changes"
+          "v1/\\{organizationId}/(?:files|entries|entries/changes"
               + "|vouchers/purchase/(?:fileguid/)?[A-Za-z0-9-]{1,100})");
 
   private static final String DEFAULT_CURRENCY = "DKK";
@@ -106,20 +106,23 @@ public class PurchaseBooker implements PurchaseRules {
     if (lines == null || !lines.isArray() || lines.isEmpty()) {
       throw refused("the purchase must have lines");
     }
+    BigDecimal sum = BigDecimal.ZERO;
     for (JsonNode line : lines) {
       BigDecimal amount = DineroWriter.decimal(line, lineAmount);
       if (amount == null || amount.signum() <= 0) {
         throw refused("every line must have an amount above zero");
       }
+      sum = sum.add(amount);
     }
     BigDecimal limit =
         limits
             .forCurrency(currency)
             .orElseThrow(() -> refused("no highest amount is set for the purchase's currency"));
-    if (total.compareTo(limit) > 0) {
+    BigDecimal highest = total.max(sum); // a request's total is only what the caller expects
+    if (highest.compareTo(limit) > 0) {
       throw refused(
           "the total "
-              + total.toPlainString()
+              + highest.toPlainString()
               + " is above the highest amount "
               + limit.toPlainString()
               + " "

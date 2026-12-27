@@ -21,9 +21,9 @@ import java.util.Set;
 
 /**
  * An upstream answer as MCP content. Text stays text. A file comes back whole: its exact bytes in
- * base64 with its content type, a picture as image content and any other file as an embedded
- * resource. Decoding a file as text would replace every byte sequence that is not valid text, and
- * nothing could restore it.
+ * base64 with its content type, a PNG, JPEG, GIF or WebP as image content and any other file as an
+ * embedded resource. Decoding a file as text would replace every byte sequence that is not valid
+ * text, and nothing could restore it.
  */
 final class UpstreamContent {
 

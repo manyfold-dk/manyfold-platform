@@ -130,6 +130,7 @@ class PurchaseBookerIT {
     refused.put(new String[] {"1000", "\"Amount\":250", "\"Amount\":0"}, "above zero");
     refused.put(new String[] {"1000", "\"Amount\":250", "\"Sum\":250"}, "above zero");
     refused.put(new String[] {"1000.01", "", ""}, "highest amount 1000 DKK");
+    refused.put(new String[] {"1000", "\"Amount\":250", "\"Amount\":250.01"}, "total 1000.01 is");
     refused.put(
         new String[] {"100.01", "{\"Purch", "{\"CurrencyKey\":\"EUR\",\"Purch"},
         "highest amount 100 EUR");
@@ -258,6 +259,7 @@ class PurchaseBookerIT {
             "x/v1/{organizationId}/files",
             "v2/{organizationId}/files",
             "v1/999888/files",
+            "v1/{orgId}/files",
             "")) {
       String message = fails("integration_get", Map.of("service", "dinero", "path", path));
       assertTrue(message.contains("HTTP 403"), message);

@@ -51,12 +51,12 @@ e-conomic has no writer and no write tool.
 ## MCP tools
 
 - `integration_get(service, path, query)` -- read-only passthrough to either vendor (gated on
-  `integration-reader`); `service` is `dinero` or `economic`. For Dinero, the `{organizationId}`
-  placeholder in `path` is substituted with the configured FirmaId server-side. For e-conomic,
-  nothing is substituted, and the query pages with `skippages` and `pagesize`. JSON and other text
-  come back as text. A file comes back whole, as base64 with its content type: a picture as image
-  content, any other file as an embedded resource. `v1/{organizationId}/files/<FileGuid>` reads one
-  file of Dinero's archive.
+  `integration-reader`; the [purchase role](#purchase-role) opens a few reads); `service` is
+  `dinero` or `economic`. For Dinero, the `{organizationId}` placeholder in `path` is substituted
+  with the configured FirmaId server-side. For e-conomic, nothing is substituted, and the query
+  pages with `skippages` and `pagesize`. JSON and other text come back as text. A file comes back
+  whole, as base64 with its content type: a PNG, JPEG, GIF or WebP as image content, any other file
+  as an embedded resource. `v1/{organizationId}/files/<FileGuid>` reads one file of Dinero's archive.
 - Named write tools (gated on `integration-writer`) -- `dinero_upsert_contact`,
   `dinero_create_invoice_draft`, `dinero_book_invoice`, `dinero_create_purchase_voucher`,
   `dinero_create_manual_voucher`, `dinero_book_purchase_voucher`, and
