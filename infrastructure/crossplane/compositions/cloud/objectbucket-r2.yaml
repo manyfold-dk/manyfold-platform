@@ -143,7 +143,7 @@ spec:
                     }
 
                     output "endpoint" {
-                      value = "https://${local.creds.account_id}.eu.r2.cloudflarestorage.com"
+                      value = var.jurisdiction == "default" ? "https://${local.creds.account_id}.r2.cloudflarestorage.com" : "https://${local.creds.account_id}.${var.jurisdiction}.r2.cloudflarestorage.com"
                     }
 
                     output "region" {

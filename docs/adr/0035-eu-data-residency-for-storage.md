@@ -8,11 +8,15 @@
 - [Rationale](#rationale)
 - [Consequences](#consequences)
 - [Rollback](#rollback)
+- [Amendment 2026-12-28: a bucket made before the rule](#amendment-2026-12-28-a-bucket-made-before-the-rule)
 - [References](#references)
 
 ## Status
 
 Accepted - 2026-05-24. Migration completed 2026-05-30 (all backup buckets now jurisdiction=eu; old WEUR buckets decommissioned).
+
+**Amended 2026-12-28:** an R2 bucket made before this rule may stay without a jurisdiction as a recorded exception. See the
+[amendment of 2026-12-28](#amendment-2026-12-28-a-bucket-made-before-the-rule).
 
 ## Context
 
@@ -22,7 +26,8 @@ Cloudflare R2 supports both a `location` hint and a hard jurisdiction boundary. 
 
 ## Decision
 
-Every persistent object-storage bucket must stay in the EU:
+Every persistent object-storage bucket must stay in the EU; the
+[amendment of 2026-12-28](#amendment-2026-12-28-a-bucket-made-before-the-rule) allows one kind of exception:
 
 - Cloudflare R2 buckets use `jurisdiction = "eu"` and the EU endpoint.
 - Hetzner Object Storage buckets use EU regions such as `hel1`, `fsn1`, or `nbg1`.
@@ -41,7 +46,8 @@ This choice matches the platform's existing provider split: Hetzner remains the 
 
 Positive consequences:
 
-- Object data, backup data, and R2 metadata remain inside the EU.
+- Object data, backup data, and R2 metadata remain inside the EU, except for a bucket under the
+  [amendment of 2026-12-28](#amendment-2026-12-28-a-bucket-made-before-the-rule).
 - Backup credentials have narrower blast radius.
 - R2 remains egress-free for restores and has no EU jurisdiction price premium.
 
@@ -53,7 +59,24 @@ Tradeoffs:
 
 ## Rollback
 
-Reverting persistent storage to non-EU buckets is not permitted without a superseding ADR. If a migration fails, keep consumers pointed at the old bucket, fix the EU replacement, recopy data, and repeat restore verification.
+Reverting persistent storage to non-EU buckets is not permitted without a superseding ADR; the
+[amendment of 2026-12-28](#amendment-2026-12-28-a-bucket-made-before-the-rule) supersedes this for the one case it names. If a migration fails, keep consumers pointed at the old bucket, fix the EU replacement, recopy data, and repeat restore verification.
+
+## Amendment 2026-12-28: a bucket made before the rule
+
+An R2 bucket cannot change its jurisdiction. Moving one behind the EU boundary means a new bucket, a copy of
+every object, new credentials and new addresses. The operator of an installation may therefore keep a bucket
+that was made before this rule, without a jurisdiction, when all of these hold:
+
+- The installation records the exception for that single bucket, with its reason.
+- The bucket's claim names `jurisdiction: default` itself. `eu` stays the default value.
+
+What the exception gives up: such a bucket has at most a location hint. Cloudflare then places the objects in
+that region by preference, without the guarantee that objects and metadata stay in the EU.
+
+Every new R2 bucket uses `jurisdiction: eu`. A tenant cannot use the exception: the tenant policy template
+([objectbucket-policy.yaml.tmpl](../../platform/tenants/_template/objectbucket-policy.yaml.tmpl)) admits only
+`hetzner` as the provider of a tenant's claim.
 
 ## References
 
