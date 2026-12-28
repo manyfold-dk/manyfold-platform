@@ -720,9 +720,9 @@ private String sanitizeRoute(String route) {
     if (route == null || route.isBlank()) {
         return "unknown";
     }
-    // Strip query strings and fragments (high cardinality)
-    String sanitized = route.split("\\?")[0];
-    sanitized = sanitized.split("#")[0];
+    // Strip query strings and fragments (high cardinality). The limit keeps the first
+    // part of a route that is only a separator.
+    String sanitized = route.split("[?#]", 2)[0];
 
     // Replace dynamic path segments with placeholders
     return sanitized
