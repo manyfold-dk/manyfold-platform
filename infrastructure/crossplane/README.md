@@ -36,7 +36,7 @@ Both are Crossplane v2 namespaced composite resources (`apiextensions.crossplane
 | `bucketName` | yes | The bucket's name at the provider |
 | `provider` | yes | `cloudflare-r2` or `hetzner` |
 | `region` | no | Defaults to `auto`; a Hetzner bucket reads `auto` as `hel1` |
-| `jurisdiction` | no | R2 data residency boundary; defaults to `eu` |
+| `jurisdiction` | no | R2 data residency boundary: `eu`, the default, or `default` for none. `default` is only for a bucket made without a boundary, as a recorded exception ([ADR-0035](../../docs/adr/0035-eu-data-residency-for-storage.md#amendment-2026-12-28-a-bucket-made-before-the-rule)). A bucket cannot change it: another value on a claim moves no files, it names another bucket |
 | `retentionPrefix` | no | R2: the key prefix the lock and lifecycle rules apply to |
 | `lockRetentionDays` | no | R2 Bucket Lock (write once, read many) in days; `0` for none |
 | `lifecycleRetentionDays` | no | R2 lifecycle expiry in days; `0` for none |

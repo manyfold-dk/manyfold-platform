@@ -39,10 +39,11 @@ spec:
                       default: "auto"
                     jurisdiction:
                       type: string
-                      description: "Hard data residency boundary for providers that support it"
+                      description: "Hard data residency boundary for providers that support it. `default` means no boundary; use it only for a bucket that was made without one, because a bucket cannot change it (ADR-0035)."
                       default: "eu"
                       enum:
                         - eu
+                        - default
                     retentionPrefix:
                       type: string
                       description: "Object key prefix for retention controls. Empty string applies to the whole bucket."
