@@ -99,6 +99,13 @@ For an R2 backup bucket that must resist deletion, set `lockRetentionDays`,
 `lifecycleRetentionDays` and `retentionPrefix` (for example 30, 31 and `history/`). Keep the
 lifecycle retention longer than the lock, so that expiry never tries to delete a locked object.
 
+An R2 bucket cannot be destroyed or replaced through its claim, because the Composition sets
+`prevent_destroy` on it. A change that needs a replacement, such as a new `bucketName`, fails
+before it touches anything, and the claim's Workspace shows `Synced=False`. Deleting the claim
+does not remove the bucket either: the Workspace stays, because it cannot finish the removal. To
+give up a bucket on purpose, take `prevent_destroy` out of the Composition first, while the claim
+still exists. That line guards every R2 bucket the Composition serves, so put it back afterwards.
+
 ## Cloud credentials
 
 The cloud ProviderConfigs read their API tokens from Secrets in `crossplane-system`:

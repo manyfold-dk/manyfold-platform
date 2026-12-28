@@ -92,6 +92,12 @@ spec:
                       account_id   = local.creds.account_id
                       name         = var.bucket_name
                       jurisdiction = var.jurisdiction
+
+                      # The bucket holds data. A change that would destroy or replace it must fail
+                      # instead of running.
+                      lifecycle {
+                        prevent_destroy = true
+                      }
                     }
 
                     resource "cloudflare_r2_bucket_lock" "bucket" {
