@@ -101,10 +101,14 @@ lifecycle retention longer than the lock, so that expiry never tries to delete a
 
 An R2 bucket cannot be destroyed or replaced through its claim, because the Composition sets
 `prevent_destroy` on it. A change that needs a replacement, such as a new `bucketName`, fails
-before it touches anything, and the claim's Workspace shows `Synced=False`. Deleting the claim
-does not remove the bucket either: the Workspace stays, because it cannot finish the removal. To
-give up a bucket on purpose, take `prevent_destroy` out of the Composition first, while the claim
-still exists. That line guards every R2 bucket the Composition serves, so put it back afterwards.
+before it touches anything. The Workspace then shows `Synced=False`; the claim can still look
+healthy. A claim pinned to an older CompositionRevision does not have the guard.
+
+Deleting the claim leaves the bucket, and the Workspace stays because its removal run fails. A
+claim created again gets a new Workspace that does not know the bucket. To give up a bucket on
+purpose, leave the guard in place: delete the claim, then empty the bucket and delete it at
+Cloudflare. The next removal run finds no bucket, and the Workspace goes. An object under a lock
+can be deleted only when its retention has ended.
 
 ## Cloud credentials
 
