@@ -103,9 +103,11 @@ data "talos_machine_configuration" "controlplane" {
         }
         network = {
           # Do NOT set machine.network.hostname here. The Talos hcloud platform
-          # injects the hostname from the Hetzner server name (<cluster_name>-cp-N) and
-          # rejects the config ("static hostname is already set in v1alpha1 config"),
-          # boot-looping fresh nodes. Existing nodes keep their hostname via
+          # sets the hostname from the Hetzner server name (<cluster_name>-cp-N).
+          # From Talos 1.12 on the generated config also holds a HostnameConfig
+          # document, and Talos rejects a static hostname beside it ("static
+          # hostname is already set in v1alpha1 config"), boot-looping fresh
+          # nodes. Existing nodes keep their hostname via
           # ignore_changes=[user_data]; only newly created/replaced nodes are affected.
           interfaces = [
             {
@@ -227,11 +229,10 @@ data "talos_machine_configuration" "worker" {
           }
         }
         network = {
-          # Do NOT set machine.network.hostname here -- see the control-plane
-          # config note above. The Talos hcloud platform sets the hostname from
-          # the Hetzner server name (<cluster_name>-worker-N); a static hostname also
-          # being present fails validation ("static hostname is already set in
-          # v1alpha1 config") and boot-loops fresh nodes.
+          # Do NOT set machine.network.hostname here: it boot-loops fresh nodes.
+          # See the control-plane config note above for the cause. The Talos hcloud
+          # platform sets the hostname from the Hetzner server name
+          # (<cluster_name>-worker-N).
           interfaces = [
             {
               interface = "eth0"

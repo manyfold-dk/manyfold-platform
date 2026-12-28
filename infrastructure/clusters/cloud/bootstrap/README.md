@@ -120,7 +120,7 @@ curl -s -H "Authorization: Bearer $HCLOUD_TOKEN" \
 
 [hcloud-upload-image](https://github.com/apricote/hcloud-upload-image) downloads the Talos image from factory.talos.dev and creates a Hetzner snapshot with the labels that the `hcloud_image.talos` data source selects. This only needs to be done once per Talos version.
 
-> **Known issue:** snapshots of some Talos versions do not boot on Hetzner Cloud. When the target version's snapshot does not boot, bootstrap new nodes from an older snapshot that does, and upgrade them in place with `talosctl upgrade`.
+> **Note:** Do not add `machine.network.hostname` to the config patches in `talos.tf`. From Talos 1.12 on, a new node whose generated config also sets that field does not start. See [Talos Snapshot Boot Failure](../../../../BEST-PRACTICES.md#talos-snapshot-boot-failure-with-hcloud-upload-image-v1121).
 
 ### 4. Initialize OpenTofu
 
@@ -346,13 +346,13 @@ We use [hcloud-upload-image](https://github.com/apricote/hcloud-upload-image) to
 
 To upgrade Talos on the existing cluster:
 
-1. **Build new snapshot** (if supported): see [Setup step 3](#3-create-talos-snapshot)
+1. **Build new snapshot**: see [Setup step 3](#3-create-talos-snapshot)
 2. **Upgrade in-place**: Use `talosctl upgrade` per node (see [upgrade runbook](../../../../docs/runbooks/talos/upgrade-os.md))
 3. **Upgrade Kubernetes**: `talosctl upgrade-k8s --to <version>`
 4. **Update variables**: Set `talos_version` and `kubernetes_version` in `instance.auto.tfvars` (and in any `-var-file` that also sets them)
 5. **Clean up old snapshots**: Delete old version snapshots from Hetzner
 
-> **Note:** The `hcloud_image.talos` data source selects the snapshot labelled with `talos_version`, so `talos_version` must name a version for which a snapshot exists. If that version's snapshot does not boot (see the known issue in [Setup step 3](#3-create-talos-snapshot)), new servers bootstrap from an older snapshot and are upgraded in place.
+> **Note:** The `hcloud_image.talos` data source selects the snapshot labelled with `talos_version`, so `talos_version` must name a version for which a snapshot exists.
 
 ## Next Steps
 
