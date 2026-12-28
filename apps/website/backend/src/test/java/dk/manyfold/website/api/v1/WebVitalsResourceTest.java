@@ -128,6 +128,17 @@ class WebVitalsResourceTest {
 	}
 
 	@Test
+	void testSubmitNullEntryReturns400() {
+		Response response = given()
+				.contentType(ContentType.JSON)
+				.body("{\"entries\": [null]}")
+				.when()
+				.post(VITALS_ENDPOINT);
+
+		assertThat(response.statusCode()).isEqualTo(400);
+	}
+
+	@Test
 	void testSubmitInvalidMetricNameReturns400() {
 		String json = """
 				{
