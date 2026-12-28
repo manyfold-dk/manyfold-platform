@@ -131,10 +131,9 @@ public class WebVitalsMetrics {
 		if (route == null || route.isBlank()) {
 			return "unknown";
 		}
-		// Strip query strings to prevent high cardinality from URL parameters
-		String sanitized = route.split("\\?")[0];
-		// Also strip fragments
-		sanitized = sanitized.split("#")[0];
+		// Strip the query string and the fragment, which have a high cardinality.
+		// The limit keeps the first part of a route that is only a separator.
+		String sanitized = route.split("[?#]", 2)[0];
 		// Replace UUIDs and numeric IDs with placeholders to limit cardinality
 		return sanitized
 				.replaceAll("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", ":uuid")
