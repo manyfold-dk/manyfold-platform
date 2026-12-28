@@ -4,7 +4,7 @@ series: Platform
 title: EU data residency for storage
 status: Accepted
 date: 2026-05-24
-summary: A location hint is best effort; a jurisdiction is a guarantee. Backup buckets moved behind a hard EU boundary, with restore verified first. Only a bucket from before the rule may stay outside, as a recorded exception.
+summary: A location hint is best effort; a jurisdiction is a guarantee. Backup buckets moved behind a hard EU boundary, with restore verified before the old ones were removed. Only an older R2 bucket may stay outside, as a recorded exception.
 changes: One link to a private implementation plan and the path of a policy template are removed.
 ---
 
@@ -60,7 +60,8 @@ geographically independent backup provider.
 
 Positive consequences:
 
-- Object data, backup data, and R2 metadata remain inside the EU.
+- Object data, backup data, and R2 metadata remain inside the EU, except for a
+  bucket under the amendment of 2026-12-28.
 - Backup credentials have narrower blast radius.
 - R2 remains egress-free for restores and has no EU jurisdiction price premium.
 

@@ -46,7 +46,8 @@ This choice matches the platform's existing provider split: Hetzner remains the 
 
 Positive consequences:
 
-- Object data, backup data, and R2 metadata remain inside the EU.
+- Object data, backup data, and R2 metadata remain inside the EU, except for a bucket under the
+  [amendment of 2026-12-28](#amendment-2026-12-28-a-bucket-made-before-the-rule).
 - Backup credentials have narrower blast radius.
 - R2 remains egress-free for restores and has no EU jurisdiction price premium.
 
