@@ -13,6 +13,8 @@ import io.restassured.http.ContentType;
 import io.restassured.response.Response;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 @QuarkusTest
 class WebVitalsResourceTest {
@@ -166,6 +168,45 @@ class WebVitalsResourceTest {
 				.post(VITALS_ENDPOINT);
 
 		assertThat(response.statusCode()).isEqualTo(400);
+	}
+
+	@ParameterizedTest
+	@CsvSource({
+			"1e999, 1",
+			"-1e999, 1",
+			"1e300, 1",
+			"86400001, 1",
+			"-86400001, 1",
+			"'\"Infinity\"', 1",
+			"'\"NaN\"', 1",
+			"1, 1e999",
+			"1, -1e999",
+			"1, 86400001",
+			"1, -86400001",
+			"1, '\"NaN\"'"
+	})
+	void testSubmitNumberOutOfRangeReturns400(String value, String delta) {
+		assertThat(submitNumbers(value, delta).statusCode()).isEqualTo(400);
+	}
+
+	@Test
+	void testSubmitNumberAtTheLimitIsAccepted() {
+		assertThat(submitNumbers("86400000", "-86400000").statusCode()).isEqualTo(204);
+	}
+
+	private static Response submitNumbers(String value, String delta) {
+		String json = """
+				{"entries": [
+				  {"name": "FCP", "value": %s, "rating": "poor", "delta": %s, "id": "v4-range",
+				   "navigationType": "navigate", "route": "/", "timestamp": 1705000000000}
+				]}
+				""".formatted(value, delta);
+
+		return given()
+				.contentType(ContentType.JSON)
+				.body(json)
+				.when()
+				.post(VITALS_ENDPOINT);
 	}
 
 	@Test
