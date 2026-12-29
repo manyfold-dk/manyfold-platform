@@ -11,6 +11,8 @@ import dk.manyfold.website.api.v1.model.WebVitalEntry;
 
 import io.micrometer.core.instrument.DistributionSummary;
 import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.prometheus.PrometheusMeterRegistry;
+import io.prometheus.client.Histogram;
 
 /**
  * Service for recording Web Vital metrics to Prometheus.
@@ -20,6 +22,10 @@ import io.micrometer.core.instrument.MeterRegistry;
  * finding W3): the navigation type is one of the values the browser library
  * emits, and at most {@value #MAX_ROUTES} distinct normalised routes get a
  * series of their own. Anything else is still recorded, under {@value #OTHER}.
+ *
+ * <p>
+ * CLS is a score that is mostly below 1. A Micrometer histogram rounds each
+ * value up to a whole number, so CLS uses a histogram of the Prometheus client.
  */
 @ApplicationScoped
 public class WebVitalsMetrics {
@@ -35,7 +41,11 @@ public class WebVitalsMetrics {
 
 	private static final int MAX_ROUTE_LENGTH = 64;
 
+	private static final String CLS = "CLS";
+
 	private final MeterRegistry registry;
+
+	private final Histogram clsHistogram;
 
 	private final Set<String> admittedRoutes = ConcurrentHashMap.newKeySet();
 
@@ -55,18 +65,29 @@ public class WebVitalsMetrics {
 	private static final double[] FCP_TTFB_BUCKETS = {100, 200, 500, 1000, 1500, 1800, 2000, 3000, 5000};
 
 	@Inject
-	public WebVitalsMetrics(MeterRegistry registry) {
+	public WebVitalsMetrics(MeterRegistry registry, PrometheusMeterRegistry prometheusRegistry) {
 		this.registry = registry;
+		this.clsHistogram = Histogram.build()
+				.name("web_vitals_cls")
+				.help("Web Vital: CLS")
+				.labelNames("navigation_type", "rating", "route")
+				.buckets(CLS_BUCKETS)
+				.register(prometheusRegistry.getPrometheusRegistry());
 	}
 
 	/** Records a Web Vital metric. */
 	public void record(WebVitalEntry entry) {
+		if (CLS.equals(entry.name())) {
+			recordCls(entry);
+			return;
+		}
+
 		String metricName = "web_vitals_" + entry.name().toLowerCase(Locale.ROOT);
 		double[] buckets = getBucketsForMetric(entry.name());
 
 		DistributionSummary summary = DistributionSummary.builder(metricName)
 				.description("Web Vital: " + entry.name())
-				.baseUnit(getUnitForMetric(entry.name()))
+				.baseUnit("milliseconds")
 				.tags(
 						"route",
 						routeTag(entry.route()),
@@ -80,23 +101,26 @@ public class WebVitalsMetrics {
 		summary.record(entry.value());
 	}
 
+	private void recordCls(WebVitalEntry entry) {
+		// As Micrometer does: a value below 0 is left out, so the sum never falls.
+		if (entry.value() >= 0) {
+			clsHistogram
+					.labels(
+							navigationTypeTag(entry.navigationType()),
+							entry.rating(),
+							routeTag(entry.route()))
+					.observe(entry.value());
+		}
+	}
+
 	private double[] getBucketsForMetric(String name) {
 		double[] buckets = switch (name) {
 			case "LCP" -> LCP_BUCKETS;
 			case "INP" -> INP_BUCKETS;
-			case "CLS" -> CLS_BUCKETS;
 			case "FCP", "TTFB" -> FCP_TTFB_BUCKETS;
 			default -> FCP_TTFB_BUCKETS;
 		};
 		return buckets.clone();
-	}
-
-	/**
-	 * CLS is a unitless score; a base unit would add a suffix such as {@code _1} to
-	 * its name.
-	 */
-	private String getUnitForMetric(String name) {
-		return "CLS".equals(name) ? null : "milliseconds";
 	}
 
 	private static String navigationTypeTag(String navigationType) {

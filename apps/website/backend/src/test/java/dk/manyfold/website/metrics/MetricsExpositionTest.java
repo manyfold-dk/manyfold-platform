@@ -60,4 +60,23 @@ class MetricsExpositionTest {
 		assertThat(metrics).contains("web_vitals_cls_bucket{");
 		assertThat(metrics).doesNotContain("web_vitals_cls_1");
 	}
+
+	@Test
+	void clsIsCountedInTheBucketOfItsFraction() {
+		String batch = """
+				{"entries": [
+				  {"name": "CLS", "value": 0.02, "rating": "good", "delta": 0.02, "id": "v1-cls",
+				   "navigationType": "navigate", "route": "/cls-fraction", "timestamp": 1705000000000}
+				]}
+				""";
+		given().contentType(ContentType.JSON).body(batch)
+				.when().post("/api/v1/metrics/vitals")
+				.then().statusCode(204);
+
+		String metrics = scrape();
+
+		String series = "web_vitals_cls_bucket\\{[^}]*route=\"/cls-fraction\"[^}]*le=";
+		assertThat(metrics).containsPattern(series + "\"0\\.01\"[^}]*\\} 0\\.0");
+		assertThat(metrics).containsPattern(series + "\"0\\.025\"[^}]*\\} 1\\.0");
+	}
 }
