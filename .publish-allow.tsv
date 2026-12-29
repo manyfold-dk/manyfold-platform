@@ -220,7 +220,7 @@ exact version	25.3.0	docs/setup/macos-setup.md
 exact version	*	infrastructure/clusters/cloud/bootstrap/.terraform.lock.hcl
 exact version	1.6.0	infrastructure/clusters/cloud/bootstrap/versions.tf
 exact version	v1.4.1	infrastructure/clusters/cloud/bootstrap/README.md
-exact version	1.19.1	infrastructure/clusters/cloud/bootstrap/README.md
+exact version	1.19.12	infrastructure/clusters/cloud/bootstrap/README.md
 IPv4 address	0.0.0.0	infrastructure/clusters/cloud/bootstrap/network.tf
 exact version	0.0.0	infrastructure/clusters/cloud/bootstrap/network.tf
 IPv4 address	0.0.0.0	infrastructure/clusters/cloud/bootstrap/talos.tf
