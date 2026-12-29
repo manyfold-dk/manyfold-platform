@@ -28,6 +28,8 @@ class DeepHealthResourceTest {
 				.body("self.status", notNullValue())
 				.body("self.uptimeSeconds", greaterThanOrEqualTo(0))
 				.body("self.resources", notNullValue())
+				.body("self.metrics.heapUsedPercent", greaterThanOrEqualTo(0))
+				.body("self.metrics.heapUsedPercentAfterGc", greaterThanOrEqualTo(0))
 				.body("dependencies", notNullValue());
 	}
 
