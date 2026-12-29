@@ -186,6 +186,8 @@ private String calculateStatus(SelfHealth self, List<DependencyHealth> deps) {
 }
 ```
 
+A Java service judges its heap by what the last garbage collection left in it (`heapUsedPercentAfterGc` in the example below). The heap in use at any other moment also holds garbage, and a full heap just before a collection is normal.
+
 ### 5. Include Meaningful Messages
 
 Dependency messages should help diagnose issues:
@@ -225,7 +227,8 @@ See implementation in:
       "activeThreads": 28
     },
     "metrics": {
-      "heapUsedPercent": 25
+      "heapUsedPercent": 25,
+      "heapUsedPercentAfterGc": 12
     }
   },
   "dependencies": [
