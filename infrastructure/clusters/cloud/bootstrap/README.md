@@ -385,7 +385,7 @@ helm repo update cilium
 kubectl apply -f https://github.com/kubernetes-sigs/gateway-api/releases/download/v1.4.1/standard-install.yaml
 
 helm upgrade --install cilium cilium/cilium \
-    --version "1.19.1" \
+    --version "1.19.12" \
     --namespace kube-system \
     --set operator.replicas=1 \
     --set hubble.relay.enabled=true \

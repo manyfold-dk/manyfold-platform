@@ -8,7 +8,7 @@
 # Ingress, IngressDeny, Egress, EgressDeny" -> Valid=False), and the CRD rejects
 # enableDefaultDeny with no rule field at all (anyOf). enableDefaultDeny therefore
 # lives on this allow-baseline policy, which has real rules and validates cleanly.
-# Verified Valid=True on Cilium 1.19.1.
+# Verified Valid=True on Cilium 1.19.12.
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
 metadata:
