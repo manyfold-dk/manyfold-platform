@@ -2,7 +2,7 @@
   <main class="py-14 lg:py-20">
     <div class="mx-auto max-w-3xl px-5 sm:px-8">
       <h1 class="text-4xl font-semibold tracking-[-0.02em] text-slate-900">Privacy</h1>
-      <p class="mt-2 text-sm text-slate-500">Last updated: 20 September 2026</p>
+      <p class="mt-2 text-sm text-slate-500">Last updated: 30 December 2026</p>
 
       <section class="mt-10 space-y-8 leading-relaxed text-slate-700">
         <div>
@@ -27,6 +27,10 @@
             The site measures its own loading performance (Core Web Vitals). Each measurement
             contains the page address, the timing values and your browser's user-agent string. It is
             stored on the platform, is not linked to you, and is not shared with anyone.
+          </p>
+          <p class="mt-3">
+            To limit how many measurements one sender can add, the server keeps your IP address in
+            memory for up to a minute. It does not store or log it for this.
           </p>
         </div>
 
