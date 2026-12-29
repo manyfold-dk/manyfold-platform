@@ -144,7 +144,7 @@ curl -fsSL https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 |
 
 **Why this matters:** File-based collection is the standard pattern used by all production log shippers (Promtail, Vector, Fluent Bit). The apiserver-proxy method (`loki.source.kubernetes`) should only be used for quick dev setups where host filesystem access isn't available.
 
-See: [ADR-0013: Observability Stack](docs/adr/0013-observability-stack.md)
+See: [ADR-0013: Observability Stack](https://github.com/manyfold-dk/manyfold-platform/blob/main/docs/adr/0013-observability-stack.md)
 
 ### CPU Resource Values
 
@@ -560,7 +560,7 @@ Usage is measured in gigabyte-**hours** accrued over the billing period. Deletin
 
 ### Cleanup Tokens Need Org-Wide Visibility + delete:packages
 
-The repo-scoped `GITHUB_TOKEN` / `GH_TOKEN` only sees packages **linked** to the repo (the package's `repository` field is set). Unlinked org packages (often most of an organisation's images) are invisible to it, so a retention job using it **silently skips them** (reports `0` versions). Use a classic PAT with org-wide `read:packages` + `delete:packages` (stored as the `GHCR_CLEANUP_TOKEN` secret). The `snok/container-retention-policy` action validates `delete:packages` even for `dry-run`. See [GHCR package linking](docs/runbooks/applications/ghcr-package-linking.md) and the repository's GHCR cleanup workflow.
+The repo-scoped `GITHUB_TOKEN` / `GH_TOKEN` only sees packages **linked** to the repo (the package's `repository` field is set). Unlinked org packages (often most of an organisation's images) are invisible to it, so a retention job using it **silently skips them** (reports `0` versions). Use a classic PAT with org-wide `read:packages` + `delete:packages` (stored as the `GHCR_CLEANUP_TOKEN` secret). The `snok/container-retention-policy` action validates `delete:packages` even for `dry-run`. See [GHCR package linking](https://github.com/manyfold-dk/manyfold-platform/blob/main/docs/runbooks/applications/ghcr-package-linking.md) and the repository's GHCR cleanup workflow.
 
 ### snok Retention: "Selected N" = Candidates After cut-off
 
@@ -1004,7 +1004,7 @@ The configuration uses the first two together.
 
 **References:**
 - [hetznercloud/csi-driver#849](https://github.com/hetznercloud/csi-driver/issues/849) - Feature request (opened Jan 2025, no timeline)
-- [ADR-0020: Backup Strategy](docs/adr/0020-backup-strategy.md)
+- [ADR-0020: Backup Strategy](https://github.com/manyfold-dk/manyfold-platform/blob/main/docs/adr/0020-backup-strategy.md)
 
 ### Talos Snapshot Boot Failure with hcloud-upload-image (v1.12.1+)
 

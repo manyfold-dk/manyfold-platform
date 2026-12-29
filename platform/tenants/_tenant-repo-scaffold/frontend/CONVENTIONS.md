@@ -10,7 +10,7 @@ own repository (called "the reference app" below), with the platform's website f
 (`apps/website/frontend`) consulted only for Prettier and Playwright. A tenant repo
 must not depend on the platform repository or on the reference app's repository
 (ADR-0033); this document is the transfer mechanism. Governance and ownership: see
-[ADR-0039](../../../../docs/adr/0039-frontend-design-handoff.md).
+[ADR-0039](https://github.com/manyfold-dk/manyfold-platform/blob/main/docs/adr/0039-frontend-design-handoff.md).
 
 ## Table of Contents
 
@@ -39,7 +39,7 @@ must not depend on the platform repository or on the reference app's repository
 
 ## 1. Stack & Tooling
 
-Mandated by [ADR-0004](../../../../docs/adr/0004-application-stack-tool-selection.md);
+Mandated by [ADR-0004](https://github.com/manyfold-dk/manyfold-platform/blob/main/docs/adr/0004-application-stack-tool-selection.md);
 pin these floors:
 
 | Tool | Version | Notes |

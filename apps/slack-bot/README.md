@@ -6,7 +6,7 @@ approval flow for restarts.
 
 A TypeScript service on [Bolt](https://tools.slack.dev/bolt-js/) in Socket Mode: the bot opens an
 outbound WebSocket to Slack, so it needs no ingress and exposes nothing to the internet. Design
-record: [ADR-0028](../../docs/adr/0028-slack-bot-microservice.md).
+record: [ADR-0028](https://github.com/manyfold-dk/manyfold-platform/blob/main/docs/adr/0028-slack-bot-microservice.md).
 
 ## Architecture
 
