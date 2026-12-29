@@ -31,6 +31,25 @@ The module checks this before it plans the lifecycle rule.
 | `bucket_name` | The bucket's name |
 | `endpoint` | The account's EU-jurisdiction S3 endpoint |
 
+The bucket has `prevent_destroy`: a plan that would destroy or replace it, such as one with a
+new `bucket_name`, fails before it changes anything. The guard does not cover:
+
+- the lock and lifecycle rules: `lock_retention_days = 0` still gives up the lock;
+- the removal of the `module` block, because the guard is part of the module.
+
+To give up a bucket on purpose, replace its `module` block with the block below. OpenTofu then
+forgets the bucket and leaves it in place. Afterwards empty the bucket and delete it at Cloudflare.
+
+```hcl
+removed {
+  from = module.snapshots
+
+  lifecycle {
+    destroy = false
+  }
+}
+```
+
 The module creates the bucket and its rules only. An S3 API token for the application that
 writes to the bucket is made separately.
 
