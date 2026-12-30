@@ -139,6 +139,12 @@
       "allowedVersions": "<1.4"
     },
     {
+      "description": "mkdocs-techdocs-core stays below 2 until the Backstage image moves off Debian 12. Version 2 pins a pymdown-extensions that requires a later patch release of Python 3.11 than Debian 12 has, so pip refuses it and the image would not build. No check here builds that image.",
+      "matchFileNames": ["apps/backstage/requirements.txt"],
+      "matchPackageNames": ["mkdocs-techdocs-core"],
+      "allowedVersions": "<2"
+    },
+    {
       "description": "Group devcontainer tool updates",
       "matchFileNames": [".devcontainer/**"],
       "groupName": "Dev Tooling",
