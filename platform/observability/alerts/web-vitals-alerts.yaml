@@ -43,6 +43,16 @@ spec:
             summary: Web Vitals CLS is poor
             description: "CLS p75 is {{ $value | printf \"%.3f\" }} (threshold: 0.25). Users are experiencing layout shifts."
 
+        # Entries that the backend received and could not record
+        - alert: WebVitalsEntriesFailed
+          expr: |
+            sum(increase(web_vitals_dropped_total{job="website-backend",reason="error"}[30m])) > 0
+          labels:
+            severity: warning
+          annotations:
+            summary: Web Vitals entries could not be recorded
+            description: "The backend left out {{ $value | printf \"%.0f\" }} Web Vitals entries in 30 minutes because of an error. Its log has the first error of each batch."
+
         # No Web Vitals data for 1 hour
         - alert: WebVitalsNoData
           expr: |

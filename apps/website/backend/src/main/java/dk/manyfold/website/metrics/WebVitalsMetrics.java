@@ -7,8 +7,11 @@ import java.util.concurrent.ConcurrentHashMap;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 
+import io.quarkus.runtime.Startup;
+
 import dk.manyfold.website.api.v1.model.WebVitalEntry;
 
+import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.DistributionSummary;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.prometheus.PrometheusMeterRegistry;
@@ -27,6 +30,7 @@ import io.prometheus.client.Histogram;
  * CLS is a score that is mostly below 1. A Micrometer histogram rounds each
  * value up to a whole number, so CLS uses a histogram of the Prometheus client.
  */
+@Startup // the series of dropped entries exist before the first request
 @ApplicationScoped
 public class WebVitalsMetrics {
 
@@ -35,6 +39,10 @@ public class WebVitalsMetrics {
 
 	/** Tag value for anything outside the known or admitted set. */
 	static final String OTHER = "other";
+
+	/** Reasons for an entry that is received but not recorded. */
+	public static final String DROPPED_BY_LIMIT = "limit";
+	public static final String DROPPED_BY_ERROR = "error";
 
 	private static final Set<String> NAVIGATION_TYPES = Set.of(
 			"navigate", "reload", "back-forward", "back-forward-cache", "prerender", "restore");
@@ -73,6 +81,22 @@ public class WebVitalsMetrics {
 				.labelNames("navigation_type", "rating", "route")
 				.buckets(CLS_BUCKETS)
 				.register(prometheusRegistry.getPrometheusRegistry());
+		// Both series exist from the start, so that the first drop counts as an
+		// increase.
+		dropped(DROPPED_BY_LIMIT);
+		dropped(DROPPED_BY_ERROR);
+	}
+
+	/** Counts entries that were received but not recorded. */
+	public void countDropped(String reason, int entries) {
+		dropped(reason).increment(entries);
+	}
+
+	private Counter dropped(String reason) {
+		return Counter.builder("web_vitals_dropped")
+				.description("Web Vital entries received but not recorded")
+				.tag("reason", reason)
+				.register(registry);
 	}
 
 	/** Records a Web Vital metric. */

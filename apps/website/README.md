@@ -53,7 +53,10 @@ Alertmanager, CI ──(bearer token)──> /api/v1/alerts/webhook, /api/v1/pip
   (`alertmanager` otherwise). `/health` counts Prometheus' firing alerts, silenced ones included.
 - **Web vitals** from real visitors are recorded as bounded metrics: at most 50 routes and the
   known navigation types become tags, anything else counts under `other`, so free text cannot
-  grow the series count.
+  grow the series count. With `MANYFOLD_WEB_VITALS_TRUSTED_PROXIES` set, one sender adds at most 300
+  entries a minute on each replica; more get a 429. An entry that cannot be recorded is left
+  out, and the rest of its batch stays; the log names the first error of each batch. `web_vitals_dropped_total` counts both, by
+  `reason` (`limit`, `error`), and the alert `WebVitalsEntriesFailed` watches the second.
 
 ## Security model
 
@@ -101,6 +104,7 @@ cluster's overlay sets its own values through the environment:
 | `MANYFOLD_STATUS_PUBLIC_TLS_TARGET` | `host:port` whose certificate the status page reports (optional) |
 | `MANYFOLD_HEALTH_POD_APPS` | Applications checked by pod phase, `name\|namespace\|label=value`, comma-separated (optional) |
 | `MANYFOLD_WEBHOOK_TOKEN` | The webhooks' bearer token |
+| `MANYFOLD_WEB_VITALS_TRUSTED_PROXIES` | The networks of the proxies in front of this backend, comma-separated in CIDR form: the cluster's own, and those of a CDN if there is one. The sender of web vitals is the caller itself if it is in none of them, otherwise the first address from the right of `X-Forwarded-For` that is in none. An IPv6 `/64` network is one sender, and from 10,000 senders in a minute on, further ones share one count. If a proxy is missing here, all visitors who come through it count as one sender. A value that is no network stops the start. Unset: no limit (optional) |
 | `QUARKUS_OIDC_*`, `MANYFOLD_OIDC_EXPECTED_CLIENT` | Token verification for restarts; the tenant is off unless the overlay enables it |
 | `MANYFOLD_KEYCLOAK_*`, `MANYFOLD_AUTH_PROXY_LOGOUT_URL` | Logout at the identity provider and the proxy |
 
