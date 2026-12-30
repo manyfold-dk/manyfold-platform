@@ -82,7 +82,7 @@ The instance repository keeps both files outside the tree, in the git-ignored
 `infrastructure/.working/cloud/bootstrap/`, and passes them with `-backend-config` and
 `-var-file` (steps 4 and 5). A Git worktree holds no `infrastructure/.working/`: from a
 worktree, pass the main checkout's files by absolute path
-([parallel sessions](../../../../docs/claude-code/parallel-sessions.md)).
+([parallel sessions](https://github.com/manyfold-dk/manyfold-platform/blob/main/docs/claude-code/parallel-sessions.md)).
 
 ### 2. Set environment variables
 
@@ -347,7 +347,7 @@ We use [hcloud-upload-image](https://github.com/apricote/hcloud-upload-image) to
 To upgrade Talos on the existing cluster:
 
 1. **Build new snapshot**: see [Setup step 3](#3-create-talos-snapshot)
-2. **Upgrade in-place**: Use `talosctl upgrade` per node (see [upgrade runbook](../../../../docs/runbooks/talos/upgrade-os.md))
+2. **Upgrade in-place**: Use `talosctl upgrade` per node (see [upgrade runbook](https://github.com/manyfold-dk/manyfold-platform/blob/main/docs/runbooks/talos/upgrade-os.md))
 3. **Upgrade Kubernetes**: `talosctl upgrade-k8s --to <version>`
 4. **Update variables**: Set `talos_version` and `kubernetes_version` in `instance.auto.tfvars` (and in any `-var-file` that also sets them)
 5. **Clean up old snapshots**: Delete old version snapshots from Hetzner
@@ -631,14 +631,14 @@ curl -I --resolve mirror-docker-io.<internal_subdomain>.<domain>:443:<gateway_ip
 
 ### Updating Mirror Configuration
 
-Follow [Adding a New Mirror](../../../../docs/runbooks/applications/registry.md#adding-a-new-mirror).
+Follow [Adding a New Mirror](https://github.com/manyfold-dk/manyfold-platform/blob/main/docs/runbooks/applications/registry.md#adding-a-new-mirror).
 The order matters: first the Deployment, the HTTPRoute and the Gateway listener of the mirror, then
 the nodes. A node that gets the new endpoint too early pulls from a mirror that does not answer yet.
 
 - `tofu apply` changes the machine configuration of new servers only.
 - Existing nodes need a patch with two parts: the host entry of the mirror and its endpoint.
 
-See [ADR 0008: Container Registry Strategy](../../../../docs/adr/0008-container-registry-strategy.md) for the full registry architecture.
+See [ADR 0008: Container Registry Strategy](https://github.com/manyfold-dk/manyfold-platform/blob/main/docs/adr/0008-container-registry-strategy.md) for the full registry architecture.
 
 ## Bootstrap Scripts Reference
 

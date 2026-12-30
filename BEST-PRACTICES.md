@@ -23,6 +23,9 @@ Lessons learned and best practices for working with this platform.
   - [A Failed Record Leaves a Live Ownership TXT Behind](#a-failed-record-leaves-a-live-ownership-txt-behind)
 - [Shell / Verification](#shell--verification)
   - [zsh Does Not Word-Split Unquoted Variables -- Verification Loops Lie](#zsh-does-not-word-split-unquoted-variables----verification-loops-lie)
+- [CI Pipelines](#ci-pipelines)
+  - [Cancel Superseded Runs](#cancel-superseded-runs)
+  - [Tekton: Two Fields That Moved](#tekton-two-fields-that-moved)
 - [GitHub Packages (GHCR)](#github-packages-ghcr)
   - ["Actions and Packages Storage" Is One Combined Bucket](#actions-and-packages-storage-is-one-combined-bucket)
   - [$0 Spending Limit Hard-Blocks at 100% Included](#0-spending-limit-hard-blocks-at-100-included)
@@ -34,6 +37,8 @@ Lessons learned and best practices for working with this platform.
 - [Helm Charts](#helm-charts)
 - [ArgoCD](#argocd)
 - [API Design](#api-design)
+  - [Validate String Field Sizes](#validate-string-field-sizes)
+  - [Sanitize Metric Labels to Control Cardinality](#sanitize-metric-labels-to-control-cardinality)
 - [Database Schema and Migrations](#database-schema-and-migrations)
 - [Vendor Integrations](#vendor-integrations)
   - [Never Trust a Vendor Write Response -- Read It Back](#never-trust-a-vendor-write-response----read-it-back)
@@ -115,6 +120,8 @@ tar -xzf /tmp/tool.tar.gz -C /target
 curl -sL "https://github.com/org/repo/releases/download/${TAG}/checksums.txt"
 ```
 
+Keep the expected sum in Git beside the version, and change both together. A sum that is fetched at run time from the same place as the binary proves only that the download is complete.
+
 ### Helm Install Script Requires openssl
 
 **Problem:** The official Helm install script (`get-helm-3`) verifies downloaded binaries using `openssl`. On minimal images like Alpine, `openssl` is not installed by default. This causes the init container to fail with:
@@ -144,7 +151,7 @@ curl -fsSL https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 |
 
 **Why this matters:** File-based collection is the standard pattern used by all production log shippers (Promtail, Vector, Fluent Bit). The apiserver-proxy method (`loki.source.kubernetes`) should only be used for quick dev setups where host filesystem access isn't available.
 
-See: [ADR-0013: Observability Stack](docs/adr/0013-observability-stack.md)
+See: [ADR-0013: Observability Stack](https://github.com/manyfold-dk/manyfold-platform/blob/main/docs/adr/0013-observability-stack.md)
 
 ### CPU Resource Values
 
@@ -188,6 +195,8 @@ resource.customizations.ignoreDifferences.all: |
   managedFieldsManagers:
   - kube-controller-manager
 ```
+
+Ignoring by manager is better than ignoring by path here: it covers every field that the controller owns, also a field that a later version adds.
 
 **Per-application alternative** (when one field of one resource is rewritten, and a global rule would hide too much):
 ```yaml
@@ -535,11 +544,33 @@ General rule: **when a verification step reports "missing", confirm the command 
 well-formed before concluding the deploy failed.** An empty result and a broken query are
 indistinguishable in the output.
 
+## CI Pipelines
+
+### Cancel Superseded Runs
+
+**Problem:** Commits in quick succession start one pipeline run each. On small build nodes, concurrent builds exhaust the memory and time each other out, and all but the newest result are of no use.
+
+**Solution:** Let a newer commit cancel the older run of the same branch. In GitHub Actions:
+```yaml
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+```
+
+The condition spares the runs on `main`, which often publish or deploy: one that is stopped halfway can leave a half-finished release. A pipeline system without such a setting needs a first task that lists the running pipelines of the same kind and cancels the older ones.
+
+### Tekton: Two Fields That Moved
+
+This platform builds with GitHub Actions and no longer runs Tekton. For those who do:
+
+- In the v1 API the resources of a step are set with `computeResources`. The older `resources` is an unknown field there, and the admission webhook refuses it.
+- Tolerations and affinity go under `taskRunTemplate.podTemplate` of the `PipelineRun`. A `Pipeline` has no such field.
+
 ## GitHub Packages (GHCR)
 
 ### "Actions and Packages Storage" Is One Combined Bucket
 
-The Free-plan included storage (500 MB) is **shared** between Actions artifacts and GHCR package storage -- the billing UI shows a single "Actions **and** Packages storage" bar. Packages are often the smaller share; Actions artifacts can dominate. Deleting images barely moves the bar if artifacts are the real consumer -- always check both:
+The storage that a plan includes (500 MB on the Free plan) is **shared** between Actions artifacts and the metered storage of private packages -- the billing UI shows a single "Actions **and** Packages storage" bar. Actions caches have an allowance of their own, and public packages are free. Packages are often the smaller share; Actions artifacts can dominate. Deleting packages barely moves the bar if artifacts are the real consumer -- always check both:
 
 ```bash
 # Storage split this period (GigabyteHours): Actions vs Packages
@@ -552,15 +583,17 @@ gh api "repos/$ORG/$REPO/actions/artifacts" --jq '[.artifacts[]|select(.expired=
 
 ### $0 Spending Limit Hard-Blocks at 100% Included
 
-On the Free plan the default spending limit is **$0**, so the moment usage exceeds the included tier (even by $0.001) GitHub blocks **all** package push/pull -- `ImagePullBackOff`, failed CI image pushes. Raising the limit (e.g. to $10) lets the tiny overage be billed instead of blocked. Overage pricing is cents, so a small buffer is effectively unlimited headroom.
+Without a valid payment method, GitHub blocks further usage as soon as the included storage is used up. With one, the budgets that are set limit the spending. This was seen once with a spending limit of zero: the billing page said that the limit was reached, and pushes of private images failed in CI until the limit was raised to a small amount. The overage cost cents.
+
+This is not the first thing to suspect for an image today. GitHub's page on [Packages billing](https://docs.github.com/en/billing/concepts/product-billing/github-packages) (read on 2026-12-29) says that storage and bandwidth of the Container registry are currently free, and that a change is announced at least one month ahead. For `ImagePullBackOff`, look for a wrong reference, a missing pull secret or an expired token. Billing is a likely cause only for private packages outside the Container registry, or after GitHub has announced such a change.
 
 ### The Storage Meter Is Cumulative and Resets at Period End
 
-Usage is measured in gigabyte-**hours** accrued over the billing period. Deleting images does **not** retroactively lower the current bar -- the saving shows up in the *next* period after the reset. Don't expect the needle to drop immediately after a cleanup.
+Usage is measured in gigabyte-**hours** accrued over the billing period. Deleting packages does **not** retroactively lower the current bar -- the saving shows up in the *next* period after the reset. Don't expect the needle to drop immediately after a cleanup.
 
 ### Cleanup Tokens Need Org-Wide Visibility + delete:packages
 
-The repo-scoped `GITHUB_TOKEN` / `GH_TOKEN` only sees packages **linked** to the repo (the package's `repository` field is set). Unlinked org packages (often most of an organisation's images) are invisible to it, so a retention job using it **silently skips them** (reports `0` versions). Use a classic PAT with org-wide `read:packages` + `delete:packages` (stored as the `GHCR_CLEANUP_TOKEN` secret). The `snok/container-retention-policy` action validates `delete:packages` even for `dry-run`. See [GHCR package linking](docs/runbooks/applications/ghcr-package-linking.md) and the repository's GHCR cleanup workflow.
+The repo-scoped `GITHUB_TOKEN` / `GH_TOKEN` only sees packages **linked** to the repo (the package's `repository` field is set). Unlinked org packages (often most of an organisation's images) are invisible to it, so a retention job using it **silently skips them** (reports `0` versions). Use a classic PAT with org-wide `read:packages` + `delete:packages` (stored as the `GHCR_CLEANUP_TOKEN` secret). The other way is a cleanup in each repository with its own `GITHUB_TOKEN`; the repository then needs the `admin` role on the package. The `snok/container-retention-policy` action validates `delete:packages` even for `dry-run`. See [GHCR package linking](https://github.com/manyfold-dk/manyfold-platform/blob/main/docs/runbooks/applications/ghcr-package-linking.md) and the repository's GHCR cleanup workflow.
 
 ### snok Retention: "Selected N" = Candidates After cut-off
 
@@ -712,30 +745,34 @@ public record WebVitalsBatch(
 
 ### Sanitize Metric Labels to Control Cardinality
 
-**Problem:** Using raw user input as Prometheus metric labels creates unbounded cardinality, which can crash Prometheus or cause excessive memory usage.
+**Problem:** Raw user input as a Prometheus label creates a new series for each value, until Prometheus runs out of memory. Cleaning the value is not enough. A path without its query string, and with placeholders for its ids, is still one series for each distinct path, and a client can send as many paths as it likes.
 
-**Solution:** Sanitize labels before recording:
+**Solution:** Map every label value onto a finite set, with one fallback for everything else. Where the server matched the request, use the router's own template (the `@Path` pattern, not the request path). Where the client reports the route, as a browser's telemetry does, check it against a list:
 ```java
-private String sanitizeRoute(String route) {
-    if (route == null || route.isBlank()) {
-        return "unknown";
-    }
-    // Strip query strings and fragments (high cardinality). The limit keeps the first
-    // part of a route that is only a separator.
-    String sanitized = route.split("[?#]", 2)[0];
+private static final Set<String> ROUTES = Set.of("/", "/items", "/items/:id", "/account");
 
-    // Replace dynamic path segments with placeholders
-    return sanitized
-        .replaceAll("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", ":uuid")
-        .replaceAll("/\\d+", "/:id");
+private static String routeLabel(String route) {
+    if (route == null) {
+        return "other";
+    }
+    // The limit keeps the first part of a route that is only a separator.
+    String path = route.split("[?#]", 2)[0]
+        .replaceAll("/[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}(?=/|$)", "/:id")
+        .replaceAll("/\\d+(?=/|$)", "/:id");
+    return ROUTES.contains(path) ? path : "other";
 }
 ```
+
+The label can take `ROUTES.size() + 1` values, whatever arrives. Where the routes are not known in advance, admit new ones only up to a fixed number, and count the rest as `other`.
+
+**How to verify:** Test `"?"`, `"#"`, `""` and an unknown path: each gives `other` without an exception. Feed some thousand random paths and check that the number of distinct labels stays at `ROUTES.size() + 1` or below.
 
 **Common sources of cardinality explosion:**
 - Query strings (`?foo=bar&baz=123`)
 - URL fragments (`#section`)
 - UUIDs in paths (`/users/550e8400-e29b-...`)
 - Numeric IDs (`/items/12345`)
+- Paths that a client can invent
 - Timestamps
 - Session tokens
 
@@ -1004,7 +1041,7 @@ The configuration uses the first two together.
 
 **References:**
 - [hetznercloud/csi-driver#849](https://github.com/hetznercloud/csi-driver/issues/849) - Feature request (opened Jan 2025, no timeline)
-- [ADR-0020: Backup Strategy](docs/adr/0020-backup-strategy.md)
+- [ADR-0020: Backup Strategy](https://github.com/manyfold-dk/manyfold-platform/blob/main/docs/adr/0020-backup-strategy.md)
 
 ### Talos Snapshot Boot Failure with hcloud-upload-image (v1.12.1+)
 

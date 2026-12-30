@@ -7,7 +7,7 @@ This lives in the platform repository (not in any tenant repo) because it is the
 **shared, org-level** recipe -- but it is written to depend on *nothing* in the
 platform repository, so a tenant (including an external one) can run it in
 isolation. See ADR-0037 (private)
-for the decision and [ADR-0033](../../../docs/adr/0033-multi-tenancy-model-and-tenant-isolation.md)
+for the decision and [ADR-0033](https://github.com/manyfold-dk/manyfold-platform/blob/main/docs/adr/0033-multi-tenancy-model-and-tenant-isolation.md)
 for the isolation model.
 
 Placeholders used below: `<org>` is the GitHub organisation that owns the tenant
@@ -112,4 +112,4 @@ GitOps manifest, which is repo-specific and not shareable.
 - [`frontend/CONVENTIONS.md`](frontend/CONVENTIONS.md) -- seed Vue/Vite/TS frontend
   conventions to copy into a tenant repo with a UI (distilled from the platform's
   reference apps). Governance for design handoff lives in
-  [ADR-0039](../../../docs/adr/0039-frontend-design-handoff.md).
+  [ADR-0039](https://github.com/manyfold-dk/manyfold-platform/blob/main/docs/adr/0039-frontend-design-handoff.md).
