@@ -27,7 +27,7 @@ COPY --from=frontend-build /app/dist/ ./src/main/resources/META-INF/resources/
 RUN mvn -B package -DskipTests -q
 
 # Stage 3: Runtime
-FROM docker.io/library/eclipse-temurin:26-jre
+FROM docker.io/library/eclipse-temurin:25-jre
 
 LABEL org.opencontainers.image.source="https://github.com/manyfold-dk/manyfold-platform"
 LABEL org.opencontainers.image.description="Website application for manyfold.dk"
