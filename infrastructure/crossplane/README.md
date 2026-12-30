@@ -99,16 +99,19 @@ For an R2 backup bucket that must resist deletion, set `lockRetentionDays`,
 `lifecycleRetentionDays` and `retentionPrefix` (for example 30, 31 and `history/`). Keep the
 lifecycle retention longer than the lock, so that expiry never tries to delete a locked object.
 
-An R2 bucket cannot be destroyed or replaced through its claim, because the Composition sets
+A bucket cannot be destroyed or replaced through its claim, because both Compositions set
 `prevent_destroy` on it. A change that needs a replacement, such as a new `bucketName`, fails
 before it touches anything. The Workspace then shows `Synced=False`; the claim can still look
-healthy. A claim pinned to an older CompositionRevision does not have the guard.
+healthy. A claim pinned to an older CompositionRevision does not have the guard. A new `region` at
+Hetzner is no replacement to OpenTofu, so the guard does not see it: do not change the `region`
+of a bucket that exists.
 
 Deleting the claim leaves the bucket, and the Workspace stays because its removal run fails. A
-claim created again gets a new Workspace that does not know the bucket. To give up a bucket on
-purpose, leave the guard in place: delete the claim, then empty the bucket and delete it at
-Cloudflare. The next removal run finds no bucket, and the Workspace goes. An object under a lock
-can be deleted only when its retention has ended.
+claim created again gets a new Workspace that does not know the bucket; at Hetzner, an operator
+can adopt it with `importExisting: true`. To give up a bucket on purpose, leave the guard in
+place: remove the claim from Git, then empty the bucket and delete it at its provider. The next
+removal run finds no bucket, and the Workspace goes. An object under a lock can be deleted only
+when its retention has ended.
 
 ## Cloud credentials
 

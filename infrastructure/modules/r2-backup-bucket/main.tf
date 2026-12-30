@@ -11,6 +11,12 @@ resource "cloudflare_r2_bucket" "this" {
   account_id   = var.account_id
   name         = var.bucket_name
   jurisdiction = "eu"
+
+  # The bucket holds backups. A plan that would destroy or replace it must fail instead of
+  # running.
+  lifecycle {
+    prevent_destroy = true
+  }
 }
 
 resource "cloudflare_r2_bucket_lock" "this" {
