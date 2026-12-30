@@ -20,10 +20,11 @@ spec:
         app.kubernetes.io/part-of: manyfold-platform
     spec:
       # PodSecurity restricted.
-      # redis:7-alpine defaults to uid 0, but the image already carries a `redis` account at
-      # uid 999 and owns /data as 999:1000, so no chown is needed -- verified by running the
-      # image and reading /etc/passwd plus `ls -ldn /data`. Running as 999 makes
-      # docker-entrypoint.sh skip its gosu step and exec redis-server directly.
+      # The image defaults to uid 0, but it already carries a `redis` account at uid 999 and
+      # owns /data as 999:1000, so no chown is needed. Running as 999 makes
+      # docker-entrypoint.sh skip its setpriv step. From version 8 on it also loads the
+      # modules in the image (search, JSON, time series, Bloom filters). Nothing here uses
+      # them; tried with this user and these limits, a nearly empty server used under 32Mi.
       # No fsGroup: this Redis is the event bus and has no persistent volume.
       securityContext:
         runAsNonRoot: true
@@ -32,7 +33,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: redis
-          image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+          image: redis:8-alpine@sha256:7c001f908c1ff6b7cb87fabf75dce17abea4de0f4a4a1e26d94a43a7c2a4ddb2
           securityContext:
             allowPrivilegeEscalation: false
             capabilities:
