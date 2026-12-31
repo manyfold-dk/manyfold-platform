@@ -6,7 +6,8 @@
 FROM docker.io/library/node:24-alpine AS frontend-build
 
 WORKDIR /app
-RUN corepack enable && corepack prepare pnpm@10.28.0 --activate
+# Corepack runs the pnpm version that package.json names in packageManager.
+RUN corepack enable
 COPY apps/website/frontend/package.json apps/website/frontend/pnpm-lock.yaml* ./
 RUN pnpm install --frozen-lockfile
 COPY apps/website/frontend/ .

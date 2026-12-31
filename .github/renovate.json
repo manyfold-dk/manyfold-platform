@@ -66,6 +66,14 @@
       "depNameTemplate": "kubernetes-sigs/kustomize",
       "datasourceTemplate": "github-releases",
       "extractVersionTemplate": "^kustomize/v(?<version>.*)$"
+    },
+    {
+      "customType": "regex",
+      "description": "Detect pnpm version in Dockerfile",
+      "fileMatch": ["^\\.devcontainer/Dockerfile$"],
+      "matchStrings": ["ARG PNPM_VERSION=(?<currentValue>[\\d.]+)"],
+      "depNameTemplate": "pnpm",
+      "datasourceTemplate": "npm"
     }
   ],
   "ignoreDeps": ["dk.manyfold:manyfold-app-parent"],
@@ -150,6 +158,11 @@
       "groupName": "Dev Tooling",
       "schedule": ["every weekend"],
       "labels": ["dependencies", "dev-tooling"]
+    },
+    {
+      "description": "pnpm moves in one pull request in every place that names its version: packageManager of the three applications and the devcontainer.",
+      "matchPackageNames": ["pnpm"],
+      "groupName": "pnpm"
     }
   ]
 }

@@ -5,7 +5,11 @@ FROM mcr.microsoft.com/playwright:v1.66.1-noble
 WORKDIR /app
 ENV PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
-RUN npm install -g pnpm@10.28.0 && pnpm install --frozen-lockfile --prod
+# package.json names the pnpm version in packageManager. npm installs it, because the Node.js of
+# this base image ships no Corepack; without a pnpm version in that field the build stops.
+RUN pnpm="$(node -p "require('./package.json').packageManager.match(/^pnpm@[0-9.]+$/)[0]")" \
+    && npm install -g "$pnpm" \
+    && pnpm install --frozen-lockfile --prod
 COPY tsconfig.json playwright.config.ts ./
 COPY src/shared ./src/shared
 COPY src/runner ./src/runner

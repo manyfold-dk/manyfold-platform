@@ -1,7 +1,8 @@
 FROM docker.io/library/node:24-alpine AS builder
 WORKDIR /app
 COPY package.json pnpm-lock.yaml ./
-RUN corepack enable && corepack prepare pnpm@10.28.0 --activate && pnpm install --frozen-lockfile
+# Corepack runs the pnpm version that package.json names in packageManager.
+RUN corepack enable && pnpm install --frozen-lockfile
 COPY . .
 RUN pnpm build
 

@@ -61,7 +61,7 @@ Edge probe (`wrangler.jsonc` vars, examples in this directory; `INGEST_TOKEN` is
 
 ## Development
 
-Node.js 24 and pnpm.
+Node.js 24 and pnpm, in the version that `package.json` names in `packageManager`.
 
 ```bash
 pnpm install
