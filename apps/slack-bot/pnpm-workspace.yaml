@@ -1,2 +1,4 @@
 allowBuilds:
   esbuild: true
+# A new release waits three days before pnpm takes it into the lock file, indirect packages too.
+minimumReleaseAge: 4320
