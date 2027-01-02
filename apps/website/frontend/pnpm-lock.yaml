@@ -39,9 +39,9 @@ importers:
       '@playwright/test':
         specifier: ^1.58.0
         version: 1.66.1
-      '@tsconfig/node22':
-        specifier: ^22.0.0
-        version: 22.0.8
+      '@tsconfig/node24':
+        specifier: ^24.0.0
+        version: 24.0.6
       '@types/markdown-it':
         specifier: ^14.2.0
         version: 14.2.0
@@ -414,8 +414,8 @@ packages:
     peerDependencies:
       vite: ^5.2.0 || ^6 || ^7 || ^8
 
-  '@tsconfig/node22@22.0.8':
-    resolution: {integrity: sha512-l0JRIZDVOduDmdmT2785f5vjfJFggs3myL09gg+kH3m8TOM90Xk36kIpMEef6ZFYb4RmkeCEP600HuoGtZvHTA==}
+  '@tsconfig/node24@24.0.6':
+    resolution: {integrity: sha512-/SK4JuydRQLGSCq7+hbiQ8fdAVR4Suv5EcBvkIAG3zo3GbXQvGoSclz4olL12Ar4OpH8gwGYJ67P4wwQqBRxKw==}
 
   '@types/chai@5.2.3':
     resolution: {integrity: sha512-Mw558oeA9fFbv65/y4mHtXDs9bPnFMZAL/jxdPFUpOHHIXX91mcgEHbS5Lahr+pwZFR8A7GQleRWeI6cGFC2UA==}
@@ -1629,7 +1629,7 @@ snapshots:
       tailwindcss: 4.3.5
       vite: 8.4.6(@types/node@24.19.5)(jiti@2.7.0)
 
-  '@tsconfig/node22@22.0.8': {}
+  '@tsconfig/node24@24.0.6': {}
 
   '@types/chai@5.2.3':
     dependencies:
