@@ -92,7 +92,7 @@ An unset or empty variable takes the default.
 
 ## Development
 
-Node.js 22 or later and pnpm.
+Node.js 22 or later and pnpm, in the version that `package.json` names in `packageManager`.
 
 ```bash
 pnpm install

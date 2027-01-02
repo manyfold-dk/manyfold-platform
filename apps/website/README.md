@@ -110,7 +110,8 @@ cluster's overlay sets its own values through the environment:
 
 ## Development
 
-Java 25, Maven 3.9, Node.js 22 and pnpm; the devcontainer has them all.
+Java 25, Maven 3.9, Node.js 24 and pnpm; the devcontainer has them all. `package.json` in
+`frontend/` names the pnpm version in `packageManager`.
 
 Run the two in separate terminals, each from `apps/website`:
 
