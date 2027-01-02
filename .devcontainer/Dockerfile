@@ -63,7 +63,7 @@ RUN curl -fsSL https://deb.nodesource.com/setup_24.x | bash - && \
     rm -rf /var/lib/apt/lists/*
 
 # Install pnpm globally, in the version that the applications name in packageManager
-ARG PNPM_VERSION=10.34.10
+ARG PNPM_VERSION=12.31.0
 RUN npm install -g "pnpm@${PNPM_VERSION}"
 
 # Install OpenAI Codex CLI
